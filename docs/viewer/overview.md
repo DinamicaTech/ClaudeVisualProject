@@ -24,6 +24,7 @@ Las imágenes se añaden ("Add image" o Ctrl+V), reemplazan y borran desde la vi
 - 2026-10-06 11:12 · [replaced by 2026-10-06 11:14] Las capturas viven en `docs/overview/` (carpeta visible, sin md: no forma nodo ni da avisos), con la opción de enlazarlas desde otra carpeta. Se suben con un botón desde CVP. Elegido por Ronald.
 - 2026-10-06 11:05 · Las capturas las sube el propietario al repositorio, de modo que la página las muestra desde cualquier dispositivo (también en modo GitHub); no hay aviso de capturas viejas.
 - 2026-10-06 11:05 · El HTML autónomo lleva las capturas incrustadas.
+- 2026-11-30 11:05 · En Overview, la casilla de búsqueda de la cabecera ("Find in overview") busca en el texto de la página como el Ctrl+F del navegador: resalta cada palabra donde aparece, marca y centra la coincidencia actual, y Enter / Shift+Enter van a la siguiente / anterior. Una línea arriba dice "N of M matches" o, sin resultados, cómo ampliar la búsqueda. Elegido por Ronald (opción B, 10:59). Ver `viewer/buscador/busqueda-por-vista`.
 
 ## Requirements
 - 2026-10-06 10:57 · idea: Qué opinas de añadir una o varias capturas visuales de un proyecto en CVP así como una breve descripción ? Podría ser algo tan sencillo como 'embeber' la descripción del proyecto en GitHub en una nueva pestaña la izquierda de 'Tree': 'Overview'
@@ -61,6 +62,7 @@ Las imágenes se añaden ("Add image" o Ctrl+V), reemplazan y borran desde la vi
 - 2026-10-06 11:28 · answer: ¿Pegar capturas? → sí, Ctrl+V en la vista además de elegir un fichero.
 - 2026-10-06 11:28 · answer: ¿Editar el texto desde la página? → no en esta versión.
 - 2026-10-06 11:28 · answer: ¿Overview de CVP? → este hilo escribe el `## Overview` de la raíz de CVP; las capturas las añade Ronald con el botón.
+- 2026-11-30 11:05 · Derived from viewer/buscador/busqueda-por-vista: la casilla de la cabecera busca en el texto de Overview.
 
 ## Notas del debate
 - La página muestra imágenes solo si están en `docs/overview/`; cualquier otra imagen enlazada en un md se ve como su texto.

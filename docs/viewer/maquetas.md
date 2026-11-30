@@ -18,7 +18,9 @@ La lista sale de las líneas `mockups` de la cabecera de los nodos, que escribe 
 - 2026-11-30 10:45 · Las capturas se leen con las imágenes de Overview (carpeta local o GitHub) y el HTML autónomo las lleva incrustadas, también con `tools/build-html.mjs`.
 - 2026-11-30 10:45 · Se apuntan las maquetas que ya existían: los artifacts "Draft node styles" (`viewer/map`) y "Map Design Proposals" (`viewer/map/mejora-visual`, la misma página que `design/map-proposals/`). Las copias de prueba de la página entera de la carpeta de ficheros del proyecto no son maquetas y no se apuntan. Elegido por Ronald (10:34).
 - 2026-11-30 10:41 · Validated by the owner.
+- 2026-11-30 11:05 · En la pestaña Mockups, la casilla de búsqueda de la cabecera ("Filter mockups") filtra las filas al escribir, como en Threads: cada palabra obligatoria, sin distinguir mayúsculas ni acentos, con las palabras resaltadas y el recuento "N of M" en la cabecera de la lista. Busca en el título de la maqueta, su fecha, el título y la ruta del nodo y el título del hilo, tanto en la lista como en las miniaturas. Sin resultados, un aviso dice dónde ha buscado y cómo ampliar la búsqueda. Ver `viewer/buscador/busqueda-por-vista`.
 
 ## Requirements
 - 2026-11-30 10:30 · Es posible una pestaña para poder acceder a todas las maquetas (artifacts?) que ha generado el proyecto, poderlas abrir y también acceder a su hilo ? Si es que sí, visualización el lista y en miniaturas de 500px de ancho ?
 - 2026-11-30 10:41 · Ok, está perfecto. Puedes actualizar mi index.html y github ?
+- 2026-11-30 11:05 · Derived from viewer/buscador/busqueda-por-vista: la casilla de la cabecera filtra lo que muestra la pestaña Mockups.
