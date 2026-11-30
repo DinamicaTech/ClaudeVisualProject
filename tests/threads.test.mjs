@@ -70,3 +70,24 @@ test('parsePull reads the state, dates and thread of a GitHub pull request', () 
   assert.deepEqual(filterPulls([merged, closed, open], 'merged').map(p => p.number), ['59']);
   assert.equal(filterPulls([merged, closed, open], 'all').length, 3);
 });
+
+test('matchThreads: title and description first, matches only in the md apart with their lines', () => {
+  const { matchThreads } = pageApi(['matchThreads']);
+  const e = text => ({ n: {}, d: { text } });
+  const rows = [
+    { title: 'Búsqueda de nodos', desc: 'Un buscador', reqs: [], decs: [] },
+    { title: 'Pestaña de hilos', desc: 'Todos los hilos', reqs: [e('Mostrar la busqueda')], decs: [e('Columnas'), e('Una BÚSQUEDA más')] },
+    { title: 'Otro', desc: 'Nada', reqs: [e('nada')], decs: [] },
+  ];
+  const desc = r => r.desc;
+  const plain = x => JSON.parse(JSON.stringify(x));
+  const r = plain(matchThreads(rows, 'busqueda', desc));
+  assert.deepEqual(r.head.map(x => x.title), ['Búsqueda de nodos']);
+  assert.deepEqual(r.md.map(x => x.r.title), ['Pestaña de hilos']);
+  assert.deepEqual(r.md[0].hits.map(h => [h.kind, h.d.text]), [['requirement', 'Mostrar la busqueda'], ['decision', 'Una BÚSQUEDA más']]);
+  // Every word must be found, in the thread's own text or in its md lines.
+  assert.deepEqual(plain(matchThreads(rows, 'hilos columnas', desc)).md.map(x => x.r.title), ['Pestaña de hilos']);
+  assert.equal(matchThreads(rows, 'hilos zzz', desc).md.length, 0);
+  // An empty filter keeps every row as it is.
+  assert.equal(matchThreads(rows, '  ', desc).head.length, 3);
+});
