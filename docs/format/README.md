@@ -37,6 +37,7 @@ Define cómo se corresponden nodos y jerarquía con ficheros, la cabecera, los d
 - 2026-10-03 16:12 · `.requirements-load.md` en la raíz de la carpeta de docs es el fichero de trabajo de una carga de requisitos en curso, no un nodo; se borra al terminarla. Como todo fichero que empieza por punto, la página lo ignora.
 - 2026-10-06 11:35 · Sección opcional `## Overview` en el nodo raíz, tras los bloques fijos: la portada del proyecto (`viewer/overview`), texto libre e imágenes. La carpeta `overview/` de la raíz de docs guarda sus imágenes (PNG, JPEG, GIF, WebP); no tiene md, así que no es un nodo ni da avisos.
 
+- 2026-11-30 10:45 · Campo opcional de cabecera `mockups`: las maquetas que han hecho los hilos para el nodo, una línea por maqueta con el formato `- AAAA-MM-DD HH:MM · Título | enlace | enlace al hilo | mockups/<nombre>.png`. La fecha es cuando se hizo; el enlace, la URL del artifact o la ruta del fichero desde la raíz del repositorio; el hilo y la imagen pueden faltar. Una línea sin fecha, título o enlace da un aviso de formato. La carpeta `mockups/` de la raíz de docs guarda las capturas (PNG, JPEG, GIF, WebP) que la pestaña Mockups enseña como miniaturas (`viewer/maquetas`); no tiene md, así que no es un nodo ni da avisos.
 ## Requirements
 - 2026-10-03 07:50 · Derived from context-pack/routing: el significado de `draft` como pendiente o sin validar, y su paso a `stable` al validar.
 - 2026-10-03 08:05 · Derived from context-pack/routing: el prefijo `draft:` en las líneas de Requirements de un draft.
@@ -45,6 +46,7 @@ Define cómo se corresponden nodos y jerarquía con ficheros, la cabecera, los d
 - 2026-10-03 14:58 · Derived from context-pack/reglas-del-proyecto: `global-rules` como nodo de reglas con una sección de CVP no editable y otra del proyecto.
 - 2026-10-06 11:35 · Derived from viewer/overview: sección opcional `## Overview` en el nodo raíz; `docs/overview/` guarda sus imágenes y no es un nodo.
 - 2026-10-31 10:05 · Derived from viewer/threads: fecha en cada línea de `threads`.
+- 2026-11-30 10:45 · Derived from viewer/maquetas: campo `mockups` en la cabecera y carpeta `mockups/` de capturas.
 
 ## Ejemplo
 ```markdown

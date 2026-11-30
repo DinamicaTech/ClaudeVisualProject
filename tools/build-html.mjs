@@ -35,12 +35,16 @@ const generated = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} $
 // The open work list (.open-work.md), when the folder has one, goes in too.
 const workFile = join(docs, '.open-work.md');
 const openWork = existsSync(workFile) ? { openWork: readFileSync(workFile, 'utf8') } : {};
-// The Overview images (viewer/overview), the image files of <docs>/overview, go in as data URLs.
+// The Overview images (viewer/overview) and the mockup screenshots (viewer/maquetas), the image files of
+// <docs>/overview and <docs>/mockups, go in as data URLs.
 const TYPES = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp' };
-const ovDir = join(docs, 'overview'), images = {};
-if (existsSync(ovDir)) for (const f of readdirSync(ovDir).sort()) {
-  const type = TYPES[(f.match(/\.([a-z0-9]+)$/i) || [])[1]?.toLowerCase()];
-  if (type && statSync(join(ovDir, f)).isFile()) images['overview/' + f] = `data:${type};base64,${readFileSync(join(ovDir, f)).toString('base64')}`;
+const images = {};
+for (const sub of ['overview', 'mockups']) {
+  const dir = join(docs, sub);
+  if (existsSync(dir)) for (const f of readdirSync(dir).sort()) {
+    const type = TYPES[(f.match(/\.([a-z0-9]+)$/i) || [])[1]?.toLowerCase()];
+    if (type && statSync(join(dir, f)).isFile()) images[sub + '/' + f] = `data:${type};base64,${readFileSync(join(dir, f)).toString('base64')}`;
+  }
 }
 const extra = { ...openWork, ...(Object.keys(images).length ? { images } : {}) };
 const json = JSON.stringify({ name, generated, files, ...extra }).replace(/</g, '\\u003c');

@@ -3,6 +3,8 @@ title: Mejora visual
 depends_on: []
 threads:
   - 2026-10-02 10:44 · Mejora visual del mapa | https://claude.ai/code/project/chan_01GmFabmbZMkMrshz1aTJxzL?thread=cmsg_01GmFabmbZMkMrshz1aTJxzLXHz2jKvhAeV5eEDc7P2x6y
+mockups:
+  - 2026-10-02 11:05 · Map Design Proposals | https://claude.ai/artifact/RYFCZLG9z6v5RKEy6XgJme | https://claude.ai/code/project/chan_01GmFabmbZMkMrshz1aTJxzL?thread=cmsg_01GmFabmbZMkMrshz1aTJxzLXHz2jKvhAeV5eEDc7P2x6y | mockups/map-design-proposals.png
 ---
 ## Summary
 Mejoras de aspecto del mapa (vista "Map") para que la jerarquía sea más clara y agradable de leer.

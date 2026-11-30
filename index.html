@@ -81,6 +81,15 @@
   #list .ftable td.fdesc .clamp { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   #list .ftable td.ffile { white-space: nowrap; }
   #list .ftable .fmd { margin-left: 6px; font-size: 11px; }
+  #list .mgrid { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+  #list .mcard { width: 500px; max-width: 100%; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); overflow: hidden; cursor: pointer; }
+  #list .mcard:hover, #list .mcard.selected { border-color: var(--accent); }
+  #list .mcard .mthumb { display: block; width: 100%; aspect-ratio: 25 / 16; background: var(--panel); border-bottom: 1px solid var(--line); }
+  #list .mcard img.mthumb { object-fit: cover; object-position: top; }
+  #list .mcard .mthumb.none { display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 12px; }
+  #list .mcard .mbody { padding: 8px 10px; display: grid; gap: 3px; font-size: 13px; }
+  #list .mcard .mtitle { font-weight: 600; }
+  #list .mcard .mmeta { display: flex; gap: 10px; flex-wrap: wrap; align-items: baseline; color: var(--muted); font-size: 12px; }
   #list .ttable td.tdesc .clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
   #list .ttable tr.tmore > td { background: var(--bg); border-bottom: 1px solid var(--line); }
   #list .tfold { font-size: 12px; }
@@ -318,7 +327,7 @@
 <body>
 <header>
   <span class="app">Claude Visual Project</span>
-  <div class="seg" id="viewSeg" hidden><button data-view="overview" title="The project's cover page: what it is and how it looks">Overview</button><button data-view="map">Tree</button><button data-view="tree">Project</button><button data-view="files" title="Every md file of the docs folder: its node, a short description and the thread that manages it; open the md or the thread from its row">Files</button><button data-view="drafts" title="Every draft node: pending tasks and work not yet validated">Drafts</button><button data-view="questions" title="Every open question (question: lines) of drafts and ideas; double-click one to discuss it in a new thread with the questions asked with it">Questions</button><button data-view="threads" title="Every thread of the project, newest first: its date, the nodes it worked on, what it was asked and its open pull request; double-click one to open it">Threads</button><button data-view="pulls" title="Every pull request of the repository, open, merged and closed, newest first, with its thread and nodes; read from GitHub, so only a project opened from GitHub shows them all">Pull requests</button><button data-view="log" title="Every decision and requirement of the project, newest first">Log</button></div>
+  <div class="seg" id="viewSeg" hidden><button data-view="overview" title="The project's cover page: what it is and how it looks">Overview</button><button data-view="map">Tree</button><button data-view="tree">Project</button><button data-view="files" title="Every md file of the docs folder: its node, a short description and the thread that manages it; open the md or the thread from its row">Files</button><button data-view="mockups" title="Every mockup the threads made (the mockups lines of the nodes), as a list or as thumbnails; open the mockup or the thread that made it">Mockups</button><button data-view="drafts" title="Every draft node: pending tasks and work not yet validated">Drafts</button><button data-view="questions" title="Every open question (question: lines) of drafts and ideas; double-click one to discuss it in a new thread with the questions asked with it">Questions</button><button data-view="threads" title="Every thread of the project, newest first: its date, the nodes it worked on, what it was asked and its open pull request; double-click one to open it">Threads</button><button data-view="pulls" title="Every pull request of the repository, open, merged and closed, newest first, with its thread and nodes; read from GitHub, so only a project opened from GitHub shows them all">Pull requests</button><button data-view="log" title="Every decision and requirement of the project, newest first">Log</button></div>
   <div id="searchBox" hidden><input id="searchInput" type="search" autocomplete="off" spellcheck="false" placeholder="Search nodes (Ctrl+K)" aria-label="Search nodes" aria-controls="searchResults"
     title="Find a node by its title, its path, the titles of its threads or the title of its open work, and jump to it. Ctrl+K or / to focus; ↑ ↓ to choose, Enter to jump, Esc to close"><div id="searchResults" role="listbox" hidden></div></div>
   <select id="projectSel" hidden title="Projects opened in this browser: choose one to open it"></select>
@@ -503,7 +512,7 @@ const state = {
   selected: null,     // selected node path
   expanded: new Set(),
   showRefs: true,
-  view: 'overview',   // 'overview', 'map' (Tree), 'tree' (Project), 'files', 'drafts', 'questions', 'threads', 'pulls' or 'log'
+  view: 'overview',   // 'overview', 'map' (Tree), 'tree' (Project), 'files', 'mockups', 'drafts', 'questions', 'threads', 'pulls' or 'log'
   draftSort: { key: 'when', dir: -1 },
   fileSort: { key: 'file', dir: 1 },   // Files view (viewer/ficheros)
   logKind: 'all',     // 'all', 'decision' or 'requirement'
@@ -513,13 +522,14 @@ const state = {
   showReplaced: false, // show decisions marked [replaced by ...] in the card and the Log
   zoom: '',           // node path shown as the root of both views (Z); '' = whole project
   editMode: false,    // Tree edit mode: cards can be dragged onto a new parent (not kept across F5)
-  images: new Map(),  // images of the Overview (viewer/overview): docs-relative path -> { file } (folder) or { sha } (GitHub)
+  images: new Map(),  // images of the Overview (viewer/overview) and of the mockups (viewer/maquetas): docs-relative path -> { file } (folder) or { sha } (GitHub)
+  mockupLayout: 'list', // Mockups view: 'list' or 'thumbs'
   ghHead: '',         // commit of the default branch the GitHub project was read at
 };
 
 const $ = id => document.getElementById(id);
 const viewCtl = $('viewCtl');   // the view switches: inside the map or on top of the Project rows
-const VIEWS = ['overview', 'map', 'tree', 'files', 'drafts', 'questions', 'threads', 'pulls', 'log'];
+const VIEWS = ['overview', 'map', 'tree', 'files', 'mockups', 'drafts', 'questions', 'threads', 'pulls', 'log'];
 // ---------------------------------------------------------------------------
 // Folder access (File System Access API) and handle persistence for F5
 // ---------------------------------------------------------------------------
@@ -698,7 +708,7 @@ async function reload() {
     state.pulls = pulls ? await pulls : null;
     state.mainFiles = d.files;
     state.images = state.snapshot ? new Map(Object.keys(state.snapshot.images || {}).map(p => [p, {}]))
-      : d.entries ? new Map(d.entries.filter(e => isOverviewImage(e.path)).map(e => [e.path, { sha: e.sha }]))
+      : d.entries ? new Map(d.entries.filter(e => isPageImage(e.path)).map(e => [e.path, { sha: e.sha }]))
       : d.images;
     state.ghHead = d.head || '';
     state.wipFiles = d.wipFiles || [];
@@ -746,7 +756,7 @@ function saveViewState() {
   try {
     localStorage.setItem(viewKey(), JSON.stringify({
       selected: state.selected, expanded: [...state.expanded], showRefs: state.showRefs, view: state.view, zoom: state.zoom,
-      draftSort: state.draftSort, fileSort: state.fileSort, logKind: state.logKind, threadKind: state.threadKind, pullKind: state.pullKind, showReplaced: state.showReplaced, showWip: state.showWip,
+      draftSort: state.draftSort, fileSort: state.fileSort, mockupLayout: state.mockupLayout, logKind: state.logKind, threadKind: state.threadKind, pullKind: state.pullKind, showReplaced: state.showReplaced, showWip: state.showWip,
     }));
   } catch (e) { /* storage unavailable: nothing to keep */ }
 }
@@ -766,6 +776,7 @@ function restoreViewState() {
       state.view = VIEWS.includes(v.view) ? v.view : 'overview';
       if (v.draftSort && v.draftSort.key) state.draftSort = v.draftSort;
       if (v.fileSort && v.fileSort.key) state.fileSort = v.fileSort;
+      state.mockupLayout = v.mockupLayout === 'thumbs' ? 'thumbs' : 'list';
       if (['all', 'decision', 'requirement'].includes(v.logKind)) state.logKind = v.logKind;
       state.threadKind = v.threadKind === 'open' ? 'open' : 'all';
       state.pullKind = ['open', 'merged', 'closed'].includes(v.pullKind) ? v.pullKind : 'all';
@@ -1227,7 +1238,7 @@ function nowStamp() {
 
 async function exportHtml() {
   let files, openWork;
-  const images = {};   // the Overview images (viewer/overview), embedded as data URLs
+  const images = {};   // the Overview images (viewer/overview) and mockup screenshots (viewer/maquetas), embedded as data URLs
   try {
     const d = await readDocs();
     files = d.files.sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0);
@@ -1302,6 +1313,21 @@ function parseThreads(v) {
     const i = e.lastIndexOf(' | ');
     return i < 0 ? { when, title: '', link: e.trim() } : { when, title: e.slice(0, i).trim(), link: e.slice(i + 3).trim() };
   }).filter(t => t.link);
+}
+
+// `mockups` entries (viewer/maquetas): "YYYY-MM-DD HH:MM · Title | link | thread link | image", one per mockup
+// that a thread made for the node. The link is a URL (an artifact) or a path from the repository root; the thread
+// link and the image (a screenshot in the docs folder's MOCKUPS_DIR, shown as its thumbnail) may be left out.
+function parseMockups(v) {
+  if (typeof v === 'string') v = v ? [v] : [];
+  return (v || []).map(e => {
+    e = e.trim();
+    const d = e.match(THREAD_DATE_RE);
+    const when = d ? d[1].replace(/\s+/, ' ') : '';
+    if (d) e = e.slice(d[0].length);
+    const [title = '', link = '', thread = '', image = ''] = e.split('|').map(x => x.trim());
+    return { when, title, link, thread, image: image.replace(/^(\.?\/)+/, '') };
+  });
 }
 
 // Options of a question written as "A) … B) …" or "(a) … (b) …", and the one marked as recommended,
@@ -1423,6 +1449,9 @@ function parseDoc(text) {
     if (STATUSES.includes(fm.status.toLowerCase())) status = fm.status.toLowerCase();
     else warnings.push(`Unknown status "${fm.status}"; treated as stable. Use idea, draft, stable or obsolete.`);
   }
+  const mockups = parseMockups(fm.mockups);
+  const badMockups = mockups.filter(m => !m.when || !m.title || !m.link).length;
+  if (badMockups) warnings.push(`${badMockups} mockups line(s) are not "YYYY-MM-DD HH:MM · Title | link | thread link | image".`);
   let deps = fm.depends_on;
   if (typeof deps === 'string') deps = deps ? [deps] : [];
   deps = [...new Set((deps || []).map(normalizeNodePath).filter(Boolean))];
@@ -1434,6 +1463,7 @@ function parseDoc(text) {
     // Root node only: where the docs folder is inside the repository (context-pack/carpeta-de-docs).
     docsPath: typeof fm.docs_path === 'string' ? fm.docs_path.trim().replace(/\\/g, '/').replace(/^(\.?\/)+/, '').replace(/\/+$/, '') : '',
     threads: parseThreads(fm.threads),
+    mockups: mockups.filter(m => m.title && m.link),
     summary, decisions, requirements, warnings,
   };
 }
@@ -1457,7 +1487,7 @@ function makeNode(path, file, text) {
   const n = {
     path, file, text, parent: null, children: [], dependents: [], inherited: [], depLinks: [],
     placeholder: !file, warnings: [], deps: [], status: 'stable', replacedBy: null, docsPath: '',
-    summary: '', decisions: [], requirements: [], title: '', threads: [],
+    summary: '', decisions: [], requirements: [], title: '', threads: [], mockups: [],
   };
   if (file) Object.assign(n, parseDoc(text));
   return n;
@@ -1618,7 +1648,7 @@ function nodeIndex(nodes) {
 // Also run by the tools in Node (tools/update-rules.mjs): keep it free of DOM access and of `state`.
 
 const RULES_NODE = 'global-rules';
-const RULES_VERSION = 17;   // raise it whenever the text of CVP_RULES changes
+const RULES_VERSION = 18;   // raise it whenever the text of CVP_RULES changes
 const RULES_BEGIN_RE = /^<!--\s*cvp-rules\s+(\d+)\s+begin\b.*-->[ \t]*$/m;
 const RULES_END_RE = /^<!--\s*cvp-rules\s+end\s*-->[ \t]*$/m;
 const LAB = 'creative-lab';   // the lab where ideas are debated (context-pack/ideas)
@@ -1708,7 +1738,9 @@ const CVP_RULES = [
   '- **Final report.** End every task with the same short report: what changed, in the owner\'s terms; what to validate, in at most 8 numbered steps; assumptions taken; open questions; whether the node it worked on is still draft and why; the pull request.\n' +
   '- **One deliverable per thread.** A thread does one task with one result to validate. When a task turns out to cover several screens or several separate validations, propose splitting it into drafts and finish only the first. When the thread\'s context degrades (it grows long, loses track of earlier decisions or repeats work), write the Hand-over and propose going on in a new thread.\n' +
   '- **Stay in scope.** Make no changes outside the agreed breakdown (refactors, renames, improvements on the way); propose them as drafts instead.\n' +
-  '- **One version of each prototype.** Each screen mockup has a single artifact, updated in place, with its version and date visible on the page and its link in the node\'s Decisions. Never create a second artifact for the same screen; when asking for a review, name the version.\n' +
+  '- **One version of each prototype.** Each screen mockup has a single artifact, updated in place, with its version and date visible on the page and its link in the node\'s Decisions. Never create a second artifact for the same screen; when asking for a review, name the version. ' +
+  'Record each mockup in the `mockups` list of the node\'s front matter, one line per mockup: `  - YYYY-MM-DD HH:MM · <title> | <link> | <link to this thread> | mockups/<name>.png`, with the date it was first made; the link is the artifact\'s URL, or the file\'s path from the repository root. ' +
+  'Save a screenshot of its first screen, 1000 px wide and 640 px high, as that PNG in the `mockups/` folder at the root of the docs folder, and replace it when the mockup changes: the page shows it as the mockup\'s thumbnail.\n' +
   '- **Stop when stuck.** If the same problem resists three attempts, or the environment fails (missing tool, unreachable computer, permissions), stop and report what you tried and what you need, instead of working around it in a way the owner has not agreed to.',
   '**Claude project.** The line `- Claude project: <link>` under ## Project rules names the Claude project whose chat starts this project\'s threads ' +
   '(its address, https://claude.ai/code/project/<id>, without "?thread=…"); the page opens that chat to start new threads. ' +
@@ -2218,7 +2250,12 @@ const IMAGE_TYPES = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', g
 const IMG_MD = /!\[([^\]]*)\]\(([^)\s]+)\)/g;
 const BIG_IMAGE = 2 * 1024 * 1024;   // above this, adding asks first: a snapshot grows by that much
 const imageExt = name => ((name.match(/\.([a-z0-9]+)$/i) || [])[1] || '').toLowerCase();
-const isOverviewImage = p => p.startsWith(OVERVIEW_DIR + '/') && !p.slice(OVERVIEW_DIR.length + 1).includes('/') && !!IMAGE_TYPES[imageExt(p)];
+const isImageIn = (dir, p) => p.startsWith(dir + '/') && !p.slice(dir.length + 1).includes('/') && !!IMAGE_TYPES[imageExt(p)];
+const isOverviewImage = p => isImageIn(OVERVIEW_DIR, p);
+// The screenshots of the mockups (viewer/maquetas) live in MOCKUPS_DIR of the docs folder, also with no md.
+// The page reads them with the Overview images (state.images), and a snapshot embeds both.
+const MOCKUPS_DIR = 'mockups';
+const isPageImage = p => isOverviewImage(p) || isImageIn(MOCKUPS_DIR, p);
 
 // Docs-relative path of an image link written in the md being rendered, or null if it is not an Overview image.
 function resolveImage(href) {
@@ -2231,14 +2268,16 @@ function resolveImage(href) {
   return isOverviewImage(p) ? p : null;
 }
 
-// The images of the Overview folder on disk: path -> { file }.
+// The images of the Overview and mockups folders on disk: path -> { file }.
 async function readOverviewImages(dir) {
   const images = new Map();
-  const name = await entryExists(dir, OVERVIEW_DIR);
-  if (name !== OVERVIEW_DIR) return images;
-  for await (const [f, entry] of (await dir.getDirectoryHandle(name)).entries()) {
-    const p = OVERVIEW_DIR + '/' + f;
-    if (entry.kind === 'file' && isOverviewImage(p)) images.set(p, { file: await entry.getFile() });
+  for (const sub of [OVERVIEW_DIR, MOCKUPS_DIR]) {
+    const name = await entryExists(dir, sub);
+    if (name !== sub) continue;
+    for await (const [f, entry] of (await dir.getDirectoryHandle(name)).entries()) {
+      const p = sub + '/' + f;
+      if (entry.kind === 'file' && isPageImage(p)) images.set(p, { file: await entry.getFile() });
+    }
   }
   return images;
 }
@@ -2482,7 +2521,7 @@ function renderAll() {
   $('tree').hidden = state.view !== 'tree';
   $('map').hidden = state.view !== 'map';
   if (state.view === 'map') $('map').prepend(viewCtl);
-  $('list').hidden = !['files', 'drafts', 'questions', 'threads', 'pulls', 'log'].includes(state.view);
+  $('list').hidden = !['files', 'mockups', 'drafts', 'questions', 'threads', 'pulls', 'log'].includes(state.view);
   $('overview').hidden = state.view !== 'overview';
   $('card').hidden = state.view === 'overview';
   $('refsToggleLabel').hidden = !$('list').hidden;
@@ -2497,6 +2536,7 @@ function renderAll() {
   for (const b of document.querySelectorAll('#viewSeg button')) b.classList.toggle('on', b.dataset.view === state.view);
   if (state.view === 'tree') renderTree();
   else if (state.view === 'files') renderFiles();
+  else if (state.view === 'mockups') renderMockups();
   else if (state.view === 'drafts') renderDrafts();
   else if (state.view === 'questions') renderQuestions();
   else if (state.view === 'threads') renderThreads();
@@ -2986,6 +3026,78 @@ function renderFiles() {
   list.scrollTop = scroll;
 }
 
+// Mockups (viewer/maquetas): every mockup that the threads recorded in the `mockups` lines of the nodes,
+// newest first, as a list or as 500 px thumbnails (the screenshot that the line names, in MOCKUPS_DIR).
+// From each one the mockup opens (its URL; a repository path opens on github.com when the project is read
+// from GitHub) and so does the thread that made it: the line's thread link, else the node's thread dated at
+// or just after the mockup. Double-click opens the mockup.
+let mockupList = [];
+
+// Where a mockup opens, or '' when the page cannot open it (a repository path outside GitHub mode).
+function mockupUrl(m) {
+  if (isLink(m.link)) return m.link;
+  if (!state.gh) return '';
+  const g = state.gh, path = m.link.replace(/^(\.?\/)+/, '');
+  return `https://github.com/${encodeURIComponent(g.owner)}/${encodeURIComponent(g.repo)}/blob/${encPath(g.branch || 'main')}/${encPath(path)}`;
+}
+
+// The thread that made a mockup: { title, link, guessed } or null.
+function mockupThread(m, threadTitles) {
+  if (m.thread) return { link: m.thread, title: threadTitles.get(m.thread) || '', guessed: false };
+  const t = threadAt(m.node.threads, m.when);
+  return t ? { link: t.link, title: t.title, guessed: true } : null;
+}
+
+function renderMockups() {
+  const list = $('list');
+  const scroll = list.scrollTop;
+  const nodes = zoomNodes();
+  const threadTitles = new Map();
+  for (const n of state.nodes.values()) for (const t of n.threads) if (t.title && !threadTitles.has(t.link)) threadTitles.set(t.link, t.title);
+  const rows = mockupList = nodes.flatMap(n => n.mockups.map(m => ({ ...m, node: n })))
+    .sort((a, b) => b.when.localeCompare(a.when) || a.title.localeCompare(b.title));
+  const thumbs = state.mockupLayout === 'thumbs';
+  const kinds = [['list', 'List', 'One row per mockup'], ['thumbs', 'Thumbnails', 'One 500 px thumbnail per mockup']];
+  let h = `<div class="lhead"><strong>Mockups</strong><div class="seg" id="mockupLayout">` +
+    kinds.map(([k, l, t]) => `<button data-kind="${k}" class="${state.mockupLayout === k ? 'on' : ''}" title="${esc(t)}">${l}</button>`).join('') + '</div>' +
+    `<span class="count">${rows.length} mockup${rows.length === 1 ? '' : 's'}${state.zoom ? ' in this branch' : ''} · newest first · double-click one to open it</span></div>`;
+  const open = (m, label) => {
+    const url = mockupUrl(m);
+    return url ? `<a href="${esc(url)}" target="_blank" rel="noopener" title="Open the mockup">${esc(label)}</a>`
+      : `<span title="A repository file: open the project from GitHub to open it">${esc(label)}</span>`;
+  };
+  const thread = m => {
+    const t = mockupThread(m, threadTitles);
+    if (!t) return '<span style="color: var(--muted)">unknown</span>';
+    const tip = t.guessed ? 'The thread of this node dated at or just after the mockup (the mockups line names none)' : 'Open the thread that made it, in Claude';
+    return isLink(t.link) ? `<a href="${esc(t.link)}" target="_blank" rel="noopener" title="${esc(tip)}">${esc(t.title || 'thread')}${t.guessed ? ' ?' : ''}</a>`
+      : `<span title="Not a web link: ${esc(t.link)}">${esc(t.title || t.link)}</span>`;
+  };
+  const node = n => `<span class="area" style="--c:${mapColor(n)}">${esc(n.title)}</span>`;
+  if (!rows.length) h += '<p class="empty-note">No mockups yet. A thread that makes a mockup adds a <code>mockups</code> line to its node, with a screenshot in ' +
+    `<code>${esc(docsPrefix() + MOCKUPS_DIR)}/</code> (see "One version of each prototype" in the global rules).</p>`;
+  else if (thumbs) {
+    h += '<div class="mgrid">' + rows.map((m, i) => {
+      const img = m.image && state.images.has(m.image)
+        ? `<img class="mthumb" data-mimg="${esc(m.image)}" alt="${esc(m.title)}" loading="lazy">`
+        : `<span class="mthumb none">${m.image ? 'Image not found: ' + esc(docsPrefix() + m.image) : 'No thumbnail'}</span>`;
+      return `<div class="mcard${m.node.path === state.selected ? ' selected' : ''}" data-path="${esc(m.node.path)}" data-mockup="${i}" title="${esc(m.link)}">${img}` +
+        `<div class="mbody"><div class="mtitle">${open(m, m.title)}</div>` +
+        `<div class="mmeta"><span class="mono">${esc(m.when)}</span>${node(m.node)}</div>` +
+        `<div class="mmeta">Thread: ${thread(m)}</div></div></div>`;
+    }).join('') + '</div>';
+  } else {
+    h += '<table class="ftable"><thead><tr><th>Date</th><th>Mockup</th><th>Node</th><th>Thread</th></tr></thead><tbody>' +
+      rows.map((m, i) => `<tr data-path="${esc(m.node.path)}" data-mockup="${i}" class="${m.node.path === state.selected ? 'selected' : ''}" title="${esc(m.link)}">` +
+        `<td class="mono">${esc(m.when)}</td><td>${open(m, m.title)}</td><td>${node(m.node)}</td><td>${thread(m)}</td></tr>`).join('') +
+      '</tbody></table>';
+  }
+  list.innerHTML = h;
+  list.scrollTop = scroll;
+  for (const img of list.querySelectorAll('img[data-mimg]'))
+    imageSrc(img.dataset.mimg).then(src => { if (src) img.src = src; }).catch(e => { img.alt = `${img.alt} (${e && e.message || e})`; });
+}
+
 // Questions: every open question of the drafts, in tree order, numbered. Double-click opens the thread
 // where to answer it: the one where the question was asked (the node's thread dated at or just after the
 // question line, threadAt); else the node's own (open work or last thread), else the nearest ancestor's,
@@ -3374,6 +3486,8 @@ $('list').addEventListener('click', e => {
   if (kb) { state.logKind = kb.dataset.kind; return renderAll(); }
   const tk = e.target.closest('#threadKind button');
   if (tk) { state.threadKind = tk.dataset.kind; return renderAll(); }
+  const ml = e.target.closest('#mockupLayout button');
+  if (ml) { state.mockupLayout = ml.dataset.kind; return renderAll(); }
   const pk = e.target.closest('#pullKind button');
   if (pk) { state.pullKind = pk.dataset.kind; return renderAll(); }
   if (e.target.closest('#logReplaced')) return toggleReplaced();
@@ -3430,6 +3544,12 @@ $('list').addEventListener('dblclick', e => {
   if (pr) {
     const p = pullList[+pr.dataset.pull];
     if (isLink(p.url)) window.open(p.url, '_blank', 'noopener');
+    return;
+  }
+  const mk = state.view === 'mockups' && e.target.closest('[data-mockup]');
+  if (mk) {
+    const url = mockupUrl(mockupList[+mk.dataset.mockup]);
+    if (url) window.open(url, '_blank', 'noopener');
     return;
   }
   const tr = state.view === 'threads' && e.target.closest('tr[data-thread]');
