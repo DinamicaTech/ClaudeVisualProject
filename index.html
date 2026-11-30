@@ -94,6 +94,7 @@
   #list .ttable tr.tmore > td { background: var(--bg); border-bottom: 1px solid var(--line); }
   #list .ttable tr.tgroup > td { padding-top: 14px; font-weight: 600; color: var(--muted); border-bottom: 1px solid var(--line); }
   #list mark { background: var(--warn-soft); color: inherit; border-radius: 2px; }
+  #list td .why { font-size: 12px; color: var(--muted); margin-top: 2px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   #list .tfold { font-size: 12px; }
   #list .ttable tr.tmore .entry .when { white-space: nowrap; width: auto; }
   #list .qans input[type=text] { width: 11em; margin-left: 4px; font: inherit; padding: 2px 4px; }
@@ -115,6 +116,10 @@
   #overview { flex: 1; overflow: auto; background: var(--panel); }
   #overview .ovbar { position: sticky; top: 0; z-index: 1; display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
     padding: 8px 18px; border-bottom: 1px solid var(--line); background: var(--panel); font-size: 13px; color: var(--muted); }
+  #overview .ovbar .ovfind { flex-basis: 100%; color: var(--text); }
+  #overview > .ovfind { position: sticky; top: 0; z-index: 2; padding: 6px 18px; border-bottom: 1px solid var(--line); background: var(--panel); font-size: 13px; color: var(--muted); }
+  #overview mark.find { background: var(--warn-soft); color: inherit; border-radius: 2px; }
+  #overview mark.find.on { outline: 2px solid var(--warn); }
   #overview .ovpage { max-width: 960px; margin: 0 auto; padding: 28px 28px 60px; }
   #overview h1 { font-size: 28px; margin: 0; }
   #overview .sub { color: var(--muted); font-size: 16px; margin: 4px 0 0; }
@@ -1368,6 +1373,14 @@ function filterThreadRows(rows, kind) {
 
 // Text folded for searching: no case, no accents (viewer/buscador, viewer/threads).
 const fold = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+// The words of a search, folded; a row matches when every word is in one of its texts (viewer/buscador/busqueda-por-vista).
+const searchTerms = q => fold(q).split(/\s+/).filter(Boolean);
+function matchesAll(texts, q) {
+  const terms = searchTerms(q);
+  if (!terms.length) return true;
+  const f = texts.map(fold).join('\n');
+  return terms.every(t => f.includes(t));
+}
 
 // The Threads filter (viewer/threads), typed in the header box while Threads is the view. `head` are the rows whose
 // title or description (desc(row)) hold every word of q. `md` are, apart, the rows that only hold them counting the
@@ -2419,11 +2432,62 @@ function renderOverview() {
   if (body) h += withBase(root, () => renderMarkdown(body));
   box.innerHTML = h + '</div></div>';
   fillImages(box);
+  findInOverview();
   if (state.gh && ghDesc.repo !== ghLabel(state.gh)) {
     const g = state.gh, repo = ghLabel(g);
     ghDesc = { repo, text: '' };
     ghDescription(g).then(t => { if (ghDesc.repo === repo) { ghDesc.text = t; const el = $('ovSub'); if (el) el.textContent = t; } }).catch(() => {});
   }
+}
+
+// Find in Overview (viewer/buscador/busqueda-por-vista): while Overview is the view, the header box marks its
+// words in the page text, like the browser's find; Enter goes to the next one, Shift+Enter to the previous one.
+const ovFind = { at: 0 };
+function findInOverview() {
+  const box = $('overview'), page = box.querySelector('.ovpage'), q = searchQuery(), terms = searchTerms(q);
+  const old = box.querySelector('.ovfind');
+  if (old) old.remove();
+  if (!page || !terms.length) return;
+  const walker = document.createTreeWalker(page, NodeFilter.SHOW_TEXT, {
+    acceptNode: t => t.parentElement.closest('button, script, style, .note') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT,
+  });
+  const texts = [];
+  while (walker.nextNode()) texts.push(walker.currentNode);
+  for (const t of texts) {
+    const text = t.nodeValue, f = fold(text);
+    if (f.length !== text.length) continue;   // a character that folding splits: its offsets would not match
+    const on = new Array(text.length).fill(false);
+    for (const w of terms) for (let i = f.indexOf(w); i >= 0; i = f.indexOf(w, i + 1)) on.fill(true, i, i + w.length);
+    if (!on.includes(true)) continue;
+    const frag = document.createDocumentFragment();
+    for (let i = 0; i < text.length;) {
+      let j = i;
+      while (j < text.length && on[j] === on[i]) j++;
+      const part = document.createTextNode(text.slice(i, j));
+      if (on[i]) { const m = document.createElement('mark'); m.className = 'find'; m.append(part); frag.append(m); } else frag.append(part);
+      i = j;
+    }
+    t.replaceWith(frag);
+  }
+  const marks = page.querySelectorAll('mark.find');
+  // Its message goes in the bar of the view when there is one (both stick to the top), else in a bar of its own.
+  const ovbar = box.querySelector('.ovbar'), bar = document.createElement(ovbar ? 'span' : 'div');
+  bar.className = 'ovfind';
+  if (ovbar) ovbar.append(bar); else box.prepend(bar);
+  if (!marks.length) {
+    bar.innerHTML = `Nothing matches "${esc(q)}" in the overview text. Try fewer or shorter words, or press Esc to clear; to find a node instead, go to Tree and search there.`;
+    return;
+  }
+  ovFind.at = Math.min(ovFind.at, marks.length - 1);
+  stepOverviewFind(0);
+}
+function stepOverviewFind(d) {
+  const box = $('overview'), marks = box.querySelectorAll('.ovpage mark.find'), bar = box.querySelector('.ovfind');
+  if (!marks.length || !bar) return;
+  ovFind.at = (ovFind.at + d + marks.length) % marks.length;
+  marks.forEach((m, i) => m.classList.toggle('on', i === ovFind.at));
+  bar.textContent = `${ovFind.at + 1} of ${marks.length} matches for "${searchQuery()}" · Enter: next · Shift+Enter: previous · Esc: clear`;
+  marks[ovFind.at].scrollIntoView({ block: 'center' });
 }
 
 // Each image of the view, under its file name and, where the page can write, its Replace and Delete buttons.
@@ -2541,18 +2605,59 @@ document.addEventListener('paste', e => {
 // Tree
 // ---------------------------------------------------------------------------
 
-// The header box searches nodes, except in Threads, where it filters the threads (viewer/threads); a new view empties it.
+// The header box depends on the view (viewer/buscador/busqueda-por-vista): in Tree and Project it searches nodes
+// and jumps to one; in every other view it filters what that view shows (in Overview, it finds the words in the
+// text). A new view empties it, so that a filter is never left on unseen.
+const VIEW_SEARCH = {
+  overview: ['Find in overview', 'Highlight these words in the overview text. Enter goes to the next one, Shift+Enter to the previous one; Esc clears'],
+  files: ['Filter files', 'Show only the md files with these words in their path, their node\'s title, their Summary or their thread\'s title; Esc clears'],
+  mockups: ['Filter mockups', 'Show only the mockups with these words in their title, date, node or thread; Esc clears'],
+  drafts: ['Filter drafts', 'Show only the drafts with these words in their title, path, area or requirements (their pending task); Esc clears'],
+  questions: ['Filter questions', 'Show only the open questions with these words in the question and its options, its node or the thread where it was asked; Esc clears'],
+  threads: ['Filter threads', 'Show only the threads with these words: first those that have them in their title or in what they were asked, then, apart, those that have them in the requirements and decisions of their nodes; Esc clears'],
+  pulls: ['Filter pull requests', 'Show only the pull requests with these words in their number, title, branch, thread or nodes; Esc clears'],
+  log: ['Filter log', 'Show only the requirements and decisions with these words in their text or in their node\'s title or path; Esc clears'],
+};
+const viewSearch = () => VIEW_SEARCH[state.view] || null;
 let searchView = null;
 function setSearchMode() {
   if (searchView === state.view) return;
-  if (searchView !== null) { $('searchInput').value = ''; closeSearch(false); }
+  if (searchView !== null) { $('searchInput').value = ''; closeSearch(false); ovFind.at = 0; }
   searchView = state.view;
-  const threads = state.view === 'threads', i = $('searchInput');
-  i.placeholder = threads ? 'Filter threads (Ctrl+K)' : 'Search nodes (Ctrl+K)';
-  i.setAttribute('aria-label', threads ? 'Filter threads' : 'Search nodes');
-  i.title = threads
-    ? 'Show only the threads with these words: first those that have them in their title or in what they were asked, then, apart, those that have them in the requirements and decisions of their nodes. Ctrl+K or / to focus; Esc to clear. Searches nodes in Tree and Project'
+  const v = viewSearch(), i = $('searchInput');
+  i.placeholder = `${v ? v[0] : 'Search nodes'} (Ctrl+K)`;
+  i.setAttribute('aria-label', v ? v[0] : 'Search nodes');
+  i.title = v ? `${v[1]}. Ctrl+K or / to focus. Tree and Project search nodes`
     : 'Find a node by its title, its path, the titles of its threads or the title of its open work, and jump to it. Ctrl+K or / to focus; ↑ ↓ to choose, Enter to jump, Esc to close';
+}
+
+// What a list view shows of the header box filter: its count ("3 of 12 match …") and, with no match, where it looked.
+const searchQuery = () => $('searchInput').value.trim();
+const matchCount = (shown, total, q, noun) => `${shown} of ${total} ${noun} match "${esc(q)}"`;
+const noMatchNote = (q, where, extra) => `<p class="empty-note">Nothing matches "${esc(q)}" in ${where}. Try fewer or shorter words` +
+  `${extra || ''}, or press Esc to clear the filter; to find a node instead, go to Tree and search there.</p>`;
+// A cell's text with the words of q marked, or as it is shown without a filter (`plain`, already HTML).
+const marked = (text, q, plain) => q ? markTerms(String(text || ''), q) : (plain !== undefined ? plain : esc(text || ''));
+// The first of `texts` that holds a word of q, to say where a row matched when it is not in a visible column.
+function firstHit(texts, q) {
+  const t = searchTerms(q);
+  let best = '', most = 0;
+  for (const x of texts) { const f = fold(x), c = t.filter(w => f.includes(w)).length; if (c > most) { best = x; most = c; } }
+  return best;
+}
+const whyLine = (label, text, q) => text ? `<div class="why">${esc(label)}: ${markTerms(text.replace(/\s*\n\s*/g, ' '), q)}</div>` : '';
+
+function renderView() {
+  if (state.view === 'tree') renderTree();
+  else if (state.view === 'files') renderFiles();
+  else if (state.view === 'mockups') renderMockups();
+  else if (state.view === 'drafts') renderDrafts();
+  else if (state.view === 'questions') renderQuestions();
+  else if (state.view === 'threads') renderThreads();
+  else if (state.view === 'pulls') renderPulls();
+  else if (state.view === 'log') renderLog();
+  else if (state.view === 'overview') renderOverview();
+  else renderMap();
 }
 
 function renderAll() {
@@ -2573,16 +2678,7 @@ function renderAll() {
   $('editLegend').hidden = !state.editMode;
   $('mapLegend').hidden = state.editMode;
   for (const b of document.querySelectorAll('#viewSeg button')) b.classList.toggle('on', b.dataset.view === state.view);
-  if (state.view === 'tree') renderTree();
-  else if (state.view === 'files') renderFiles();
-  else if (state.view === 'mockups') renderMockups();
-  else if (state.view === 'drafts') renderDrafts();
-  else if (state.view === 'questions') renderQuestions();
-  else if (state.view === 'threads') renderThreads();
-  else if (state.view === 'pulls') renderPulls();
-  else if (state.view === 'log') renderLog();
-  else if (state.view === 'overview') renderOverview();
-  else renderMap();
+  renderView();
   const z = state.zoom && state.nodes.get(state.zoom);
   $('zoomBtn').hidden = !z;
   if (z) $('zoomBtn').textContent = `Zoom: ${z.title} ✕`;
@@ -2986,22 +3082,26 @@ const DRAFT_COLS = [
 function renderDrafts() {
   const list = $('list');
   const scroll = list.scrollTop;
-  const drafts = zoomNodes().filter(n => n.status === 'draft');
+  const all = zoomNodes().filter(n => n.status === 'draft');
+  const q = searchQuery();
+  const drafts = all.filter(n => matchesAll([n.title, n.path, (areaOf(n) || { title: '(root)' }).title, ...n.requirements.map(r => r.text)], q));
   const col = DRAFT_COLS.find(c => c.key === state.draftSort.key) || DRAFT_COLS[3];
   const dir = state.draftSort.dir;
   drafts.sort((a, b) => { const x = col.val(a), y = col.val(b); return (x < y ? -1 : x > y ? 1 : a.path.localeCompare(b.path)) * dir; });
-  let h = `<div class="lhead"><strong>Drafts</strong><span class="count">${drafts.length} node${drafts.length === 1 ? '' : 's'}` +
+  let h = `<div class="lhead"><strong>Drafts</strong><span class="count">${q ? matchCount(drafts.length, all.length, q, 'drafts') : `${drafts.length} node${drafts.length === 1 ? '' : 's'}`}` +
     `${state.zoom ? ' in this branch' : ''} · pending tasks and work not yet validated · click a column to sort · double-click to open its latest thread</span></div>`;
-  if (!drafts.length) h += '<p class="empty-note">No draft nodes. A thread saves a task as a draft (<code>status: draft</code>) in the node where it belongs when the owner decides to leave it for later.</p>';
+  if (q && all.length && !drafts.length) h += noMatchNote(q, 'the title, path, area or requirements of the drafts');
+  else if (!drafts.length) h += '<p class="empty-note">No draft nodes. A thread saves a task as a draft (<code>status: draft</code>) in the node where it belongs when the owner decides to leave it for later.</p>';
   else {
     h += '<table><thead><tr>' + DRAFT_COLS.map(c => `<th data-sort="${c.key}"${c.title ? ` title="${esc(c.title)}"` : ''}>` +
       `${c.label}${c === col ? (dir > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('') + '</tr></thead><tbody>';
     h += drafts.map(n => {
       const a = areaOf(n), d = datesOf(n);
       return `<tr data-path="${esc(n.path)}" class="${n.path === state.selected ? 'selected' : ''}" title="${esc(n.summary.split('\n')[0] || '')}">` +
-        `<td>${esc(n.title)}${n.warnings.length ? ` <span class="badge warn">⚠ ${n.warnings.length}</span>` : ''}</td>` +
-        `<td class="mono">${esc(n.path)}</td>` +
-        `<td><span class="area" style="--c:${mapColor(n)}">${esc(a ? a.title : '(root)')}</span></td>` +
+        `<td>${marked(n.title, q)}${n.warnings.length ? ` <span class="badge warn">⚠ ${n.warnings.length}</span>` : ''}` +
+        (q && !matchesAll([n.title, n.path, a ? a.title : '(root)'], q) ? whyLine('requirement', firstHit(n.requirements.map(r => r.text), q), q) : '') + '</td>' +
+        `<td class="mono">${marked(n.path, q)}</td>` +
+        `<td><span class="area" style="--c:${mapColor(n)}">${marked(a ? a.title : '(root)', q)}</span></td>` +
         `<td class="mono">${esc(d[0] || '')}</td><td class="mono">${esc(d.length ? d[d.length - 1] : '')}</td>` +
         `<td class="num">${n.requirements.length}</td><td class="num">${questionCount(n) ? `<span class="badge q">?${questionCount(n)}</span>` : ''}</td>` +
         `<td class="num">${n.threads.length}</td></tr>`;
@@ -3033,13 +3133,17 @@ const FILE_COLS = [
 function renderFiles() {
   const list = $('list');
   const scroll = list.scrollTop;
-  const files = zoomNodes().filter(n => n.file);
+  const all = zoomNodes().filter(n => n.file);
+  const q = searchQuery();
+  const threadTitle = n => { const t = threadToOpen(n), w = openWorkOf(n); return !t ? '' : t.open && w.length ? w[w.length - 1].threadTitle || t.title || '' : t.title || ''; };
+  const files = all.filter(n => matchesAll([n.file, n.title, n.summary, threadTitle(n)], q));
   const col = FILE_COLS.find(c => c.key === state.fileSort.key) || FILE_COLS[0];
   const dir = state.fileSort.dir;
   files.sort((a, b) => { const x = col.val(a), y = col.val(b); return (x < y ? -1 : x > y ? 1 : a.file.localeCompare(b.file)) * dir; });
-  let h = `<div class="lhead"><strong>Files</strong><span class="count">${files.length} md file${files.length === 1 ? '' : 's'}` +
+  let h = `<div class="lhead"><strong>Files</strong><span class="count">${q ? matchCount(files.length, all.length, q, 'md files') : `${files.length} md file${files.length === 1 ? '' : 's'}`}` +
     `${state.zoom ? ' in this branch' : ''} · click a column to sort · "md" shows the whole file · double-click a row to open its latest thread</span></div>`;
-  if (!files.length) h += '<p class="empty-note">No md files.</p>';
+  if (q && all.length && !files.length) h += noMatchNote(q, 'the path, node title, Summary or thread title of the md files');
+  else if (!files.length) h += '<p class="empty-note">No md files.</p>';
   else {
     h += '<table class="ftable"><thead><tr>' + FILE_COLS.map(c => `<th data-sort="${c.key}"${c.title ? ` title="${esc(c.title)}"` : ''}>` +
       `${c.label}${c === col ? (dir > 0 ? ' ▲' : ' ▼') : ''}</th>`).join('') + '</tr></thead><tbody>';
@@ -3048,15 +3152,17 @@ function renderFiles() {
       const work = openWorkOf(n);
       const thread = !t ? '<span style="color: var(--muted)">none yet</span>'
         : (t.open && work.length ? `<span class="badge busy" title="Open work: ${esc(work.map(workLabel).join(', '))}">${esc(workTag(work))}</span> ` : '') +
-          (isLink(t.link) ? `<a href="${esc(t.link)}" target="_blank" rel="noopener" title="Open this thread in Claude">${esc(t.open ? (work[work.length - 1].threadTitle || t.title) : t.title || 'thread')}</a>`
-            : `<span title="Not a web link: ${esc(t.link)}">${esc(t.title || t.link)}</span>`);
+          (isLink(t.link) ? `<a href="${esc(t.link)}" target="_blank" rel="noopener" title="Open this thread in Claude">${marked(threadTitle(n) || 'thread', q)}</a>`
+            : `<span title="Not a web link: ${esc(t.link)}">${marked(t.title || t.link, q)}</span>`);
+      const first = firstSentence(n.summary);
+      const rest = q && !matchesAll([first], q) ? firstHit(n.summary.split(/(?<=[.!?])\s+|\n/).filter(x => x && x.trim() !== first), q) : '';
       return `<tr data-path="${esc(n.path)}" class="${n.path === state.selected ? 'selected' : ''}" title="${esc(n.summary || '')}">` +
-        `<td class="mono ffile">${esc(n.file)}<button class="link fmd" data-md="${esc(n.path)}" title="Show the whole md in the page">md</button>` +
+        `<td class="mono ffile">${marked(n.file, q)}<button class="link fmd" data-md="${esc(n.path)}" title="Show the whole md in the page">md</button>` +
         (state.gh ? ` <a class="fmd" href="${esc(ghFileUrl(state.gh, n.file))}" target="_blank" rel="noopener" title="Open it on github.com">↗</a>` : '') + '</td>' +
-        `<td><span class="area" style="--c:${mapColor(n)}">${esc(n.title)}</span>` +
+        `<td><span class="area" style="--c:${mapColor(n)}">${marked(n.title, q)}</span>` +
         (n.status === 'draft' || n.status === 'idea' || n.status === 'obsolete' ? ` <span class="badge ${n.status}">${n.status}</span>` : '') +
         (n.warnings.length ? ` <span class="badge warn" title="${esc(n.warnings.join('\n'))}">⚠ ${n.warnings.length}</span>` : '') + '</td>' +
-        `<td class="md fdesc"><div class="clamp">${withBase(n, () => inline(firstSentence(n.summary)))}</div></td>` +
+        `<td class="md fdesc"><div class="clamp">${marked(first, q, withBase(n, () => inline(first)))}</div>${rest ? whyLine('Summary', rest, q) : ''}</td>` +
         `<td>${thread}</td>` +
         `<td class="mono">${esc(d.length ? d[d.length - 1] : '')}</td></tr>`;
     }).join('') + '</tbody></table>';
@@ -3093,27 +3199,30 @@ function renderMockups() {
   const nodes = zoomNodes();
   const threadTitles = new Map();
   for (const n of state.nodes.values()) for (const t of n.threads) if (t.title && !threadTitles.has(t.link)) threadTitles.set(t.link, t.title);
-  const rows = mockupList = nodes.flatMap(n => n.mockups.map(m => ({ ...m, node: n })))
+  const all = nodes.flatMap(n => n.mockups.map(m => ({ ...m, node: n })))
     .sort((a, b) => b.when.localeCompare(a.when) || a.title.localeCompare(b.title));
+  const q = searchQuery();
+  const rows = mockupList = all.filter(m => matchesAll([m.title, m.when, m.node.title, m.node.path, (mockupThread(m, threadTitles) || {}).title || ''], q));
   const thumbs = state.mockupLayout === 'thumbs';
   const kinds = [['list', 'List', 'One row per mockup'], ['thumbs', 'Thumbnails', 'One 500 px thumbnail per mockup']];
   let h = `<div class="lhead"><strong>Mockups</strong><div class="seg" id="mockupLayout">` +
     kinds.map(([k, l, t]) => `<button data-kind="${k}" class="${state.mockupLayout === k ? 'on' : ''}" title="${esc(t)}">${l}</button>`).join('') + '</div>' +
-    `<span class="count">${rows.length} mockup${rows.length === 1 ? '' : 's'}${state.zoom ? ' in this branch' : ''} · newest first · double-click one to open it</span></div>`;
+    `<span class="count">${q ? matchCount(rows.length, all.length, q, 'mockups') : `${rows.length} mockup${rows.length === 1 ? '' : 's'}`}${state.zoom ? ' in this branch' : ''} · newest first · double-click one to open it</span></div>`;
   const open = (m, label) => {
     const url = mockupUrl(m);
-    return url ? `<a href="${esc(url)}" target="_blank" rel="noopener" title="Open the mockup">${esc(label)}</a>`
-      : `<span title="A repository file: open the project from GitHub to open it">${esc(label)}</span>`;
+    return url ? `<a href="${esc(url)}" target="_blank" rel="noopener" title="Open the mockup">${marked(label, q)}</a>`
+      : `<span title="A repository file: open the project from GitHub to open it">${marked(label, q)}</span>`;
   };
   const thread = m => {
     const t = mockupThread(m, threadTitles);
     if (!t) return '<span style="color: var(--muted)">unknown</span>';
     const tip = t.guessed ? 'The thread of this node dated at or just after the mockup (the mockups line names none)' : 'Open the thread that made it, in Claude';
-    return isLink(t.link) ? `<a href="${esc(t.link)}" target="_blank" rel="noopener" title="${esc(tip)}">${esc(t.title || 'thread')}${t.guessed ? ' ?' : ''}</a>`
-      : `<span title="Not a web link: ${esc(t.link)}">${esc(t.title || t.link)}</span>`;
+    return isLink(t.link) ? `<a href="${esc(t.link)}" target="_blank" rel="noopener" title="${esc(tip)}">${marked(t.title || 'thread', q)}${t.guessed ? ' ?' : ''}</a>`
+      : `<span title="Not a web link: ${esc(t.link)}">${marked(t.title || t.link, q)}</span>`;
   };
-  const node = n => `<span class="area" style="--c:${mapColor(n)}">${esc(n.title)}</span>`;
-  if (!rows.length) h += '<p class="empty-note">No mockups yet. A thread that makes a mockup adds a <code>mockups</code> line to its node, with a screenshot in ' +
+  const node = n => `<span class="area" style="--c:${mapColor(n)}" title="${esc(n.path || '(root)')}">${marked(n.title, q)}</span>`;
+  if (q && all.length && !rows.length) h += noMatchNote(q, 'the title, date, node or thread of the mockups');
+  else if (!rows.length) h += '<p class="empty-note">No mockups yet. A thread that makes a mockup adds a <code>mockups</code> line to its node, with a screenshot in ' +
     `<code>${esc(docsPrefix() + MOCKUPS_DIR)}/</code> (see "One version of each prototype" in the global rules).</p>`;
   else if (thumbs) {
     h += '<div class="mgrid">' + rows.map((m, i) => {
@@ -3122,13 +3231,13 @@ function renderMockups() {
         : `<span class="mthumb none">${m.image ? 'Image not found: ' + esc(docsPrefix() + m.image) : 'No thumbnail'}</span>`;
       return `<div class="mcard${m.node.path === state.selected ? ' selected' : ''}" data-path="${esc(m.node.path)}" data-mockup="${i}" title="${esc(m.link)}">${img}` +
         `<div class="mbody"><div class="mtitle">${open(m, m.title)}</div>` +
-        `<div class="mmeta"><span class="mono">${esc(m.when)}</span>${node(m.node)}</div>` +
+        `<div class="mmeta"><span class="mono">${marked(m.when, q)}</span>${node(m.node)}</div>` +
         `<div class="mmeta">Thread: ${thread(m)}</div></div></div>`;
     }).join('') + '</div>';
   } else {
     h += '<table class="ftable"><thead><tr><th>Date</th><th>Mockup</th><th>Node</th><th>Thread</th></tr></thead><tbody>' +
       rows.map((m, i) => `<tr data-path="${esc(m.node.path)}" data-mockup="${i}" class="${m.node.path === state.selected ? 'selected' : ''}" title="${esc(m.link)}">` +
-        `<td class="mono">${esc(m.when)}</td><td>${open(m, m.title)}</td><td>${node(m.node)}</td><td>${thread(m)}</td></tr>`).join('') +
+        `<td class="mono">${marked(m.when, q)}</td><td>${open(m, m.title)}</td><td>${node(m.node)}</td><td>${thread(m)}</td></tr>`).join('') +
       '</tbody></table>';
   }
   list.innerHTML = h;
@@ -3238,16 +3347,22 @@ function renderQuestions() {
   };
   walk(state.nodes.get(''));
   rows.forEach(x => { x.a = answerOf(x.n, x.r, x.n.requirements.indexOf(x.r)); });
+  const q = searchQuery();
+  const threadName = x => { const t = questionThread(x.n, x.r); return t && t.origin ? t.title || '' : ''; };
+  rows.forEach(x => { x.shown = matchesAll([x.r.text.replace(/^question:\s*/i, ''), x.n.title, x.n.path, threadName(x)], q); });
+  const shown = rows.filter(x => x.shown).length;
   const chosen = rows.filter(x => x.a.on && (x.a.choice || x.a.text.trim()));
   const ticked = rows.filter(x => x.a.on).length;
-  let h = `<div class="lhead"><strong>Questions</strong><span class="count">${rows.length} open question${rows.length === 1 ? '' : 's'}` +
+  let h = `<div class="lhead"><strong>Questions</strong><span class="count">${q ? matchCount(shown, rows.length, q, 'open questions') : `${rows.length} open question${rows.length === 1 ? '' : 's'}`}` +
     `${state.zoom ? ' in this branch' : ''} · tick the ones to discuss or answer · double-click a row to discuss in a new thread every question asked with it</span>` +
     (rows.length ? `<button id="qDiscuss"${ticked ? '' : ' disabled'} title="${esc(DISCUSS_TIP)}">Discuss in new thread (${ticked})</button>` : '') +
     (rows.length ? `<button id="qCopy" class="primary"${chosen.length ? '' : ' disabled'} title="Copy a prompt for one new thread that records these answers in their nodes">Copy answers prompt (${chosen.length})</button>` : '') + '</div>';
-  if (!rows.length) h += '<p class="empty-note">No open questions. Threads leave their questions for the owner as <code>question:</code> lines in the Requirements of a draft or an idea.</p>';
+  if (q && rows.length && !shown) h += noMatchNote(q, 'the text and options of the open questions, their node or the thread where they were asked');
+  else if (!rows.length) h += '<p class="empty-note">No open questions. Threads leave their questions for the owner as <code>question:</code> lines in the Requirements of a draft or an idea.</p>';
   else {
-    h += `<table class="qtable"><thead><tr><th><input type="checkbox" id="qAll" title="Tick or untick all"${rows.every(x => x.a.on) ? ' checked' : ''}></th><th>#</th><th>Question</th><th>Answer</th><th>Node</th><th>Since</th><th>Thread</th></tr></thead><tbody>`;
-    h += rows.map(({ n, r, a }, i) => {
+    h += `<table class="qtable"><thead><tr><th><input type="checkbox" id="qAll" title="${q ? 'Tick or untick all the questions shown' : 'Tick or untick all'}"${rows.filter(x => x.shown).every(x => x.a.on) ? ' checked' : ''}></th><th>#</th><th>Question</th><th>Answer</th><th>Node</th><th>Since</th><th>Thread</th></tr></thead><tbody>`;
+    h += rows.map(({ n, r, a, shown: on }, i) => {
+      if (!on) return '';
       const t = questionThread(n, r);
       const tt = t ? (t.title || 'thread') + (t.node !== n ? ` (${t.node.title})` : '') : '';
       const k = esc(n.path + '#' + n.requirements.indexOf(r));
@@ -3259,11 +3374,11 @@ function renderQuestions() {
           : `Double-click to discuss in a new thread every open question of ${n.title} (copies a prompt and opens the project chat)`)}">` +
         `<td><input type="checkbox" class="qon" data-q="${k}"${a.on ? ' checked' : ''}></td>` +
         `<td class="num">${i + 1}</td>` +
-        `<td class="md">${withBase(n, () => inline(r.text.replace(/^question:\s*/i, '').replace(/\s*\n\s*/g, ' ')))}</td>` +
+        `<td class="md">${marked(r.text.replace(/^question:\s*/i, '').replace(/\s*\n\s*/g, ' '), q, withBase(n, () => inline(r.text.replace(/^question:\s*/i, '').replace(/\s*\n\s*/g, ' '))))}</td>` +
         `<td class="qans">${sel}<input type="text" class="qtext" data-q="${k}" placeholder="your answer" value="${esc(a.text)}"${a.choice ? ' hidden' : ''}></td>` +
-        `<td><span class="area" style="--c:${mapColor(n)}">${esc(n.title)}</span> <span class="mono">${esc(n.path)}</span></td>` +
+        `<td><span class="area" style="--c:${mapColor(n)}">${marked(n.title, q)}</span> <span class="mono">${marked(n.path, q)}</span></td>` +
         `<td class="mono">${esc(r.when || '')}</td>` +
-        `<td>${t && t.origin ? `<a href="${esc(t.link)}" target="_blank" rel="noopener" title="Open the thread where this question was asked">${esc(tt)}</a> <span class="when">${esc(t.when)}</span>` : '<span class="when">not found</span>'}</td></tr>`;
+        `<td>${t && t.origin ? `<a href="${esc(t.link)}" target="_blank" rel="noopener" title="Open the thread where this question was asked">${marked(tt, q)}</a> <span class="when">${esc(t.when)}</span>` : '<span class="when">not found</span>'}</td></tr>`;
     }).join('') + '</tbody></table>';
   }
   questionRows = rows;
@@ -3457,31 +3572,34 @@ function renderPulls() {
   const scroll = list.scrollTop;
   const all = pullSource().map(p => ({ ...p, ...pullContext(p) }))
     .filter(p => !state.zoom || p.nodes.length);   // zoomed (Z): only the pull requests of that branch's nodes
-  const rows = pullList = filterPulls(all, state.pullKind);
+  const kept = filterPulls(all, state.pullKind), q = searchQuery();
+  const rows = pullList = kept.filter(p => matchesAll(['#' + p.number, p.title, p.branch, p.threadTitle, ...p.nodes.flatMap(n => [n.title, n.path])], q));
   const kinds = [['all', `All (${all.length})`, 'Every pull request']]
     .concat(Object.entries(PULL_STATES).map(([k, l]) => [k, `${l} (${filterPulls(all, k).length})`,
       k === 'open' ? 'Not merged nor closed yet' : k === 'merged' ? 'Merged into the default branch' : 'Closed without merging']));
   let h = `<div class="lhead"><strong>Pull requests</strong><div class="seg" id="pullKind">` +
     kinds.map(([k, l, t]) => `<button data-kind="${k}" class="${state.pullKind === k ? 'on' : ''}" title="${esc(t)}">${esc(l)}</button>`).join('') + '</div>' +
-    `<span class="count">${rows.length} pull request${rows.length === 1 ? '' : 's'}${state.zoom ? ' in this branch' : ''} · newest first · ` +
+    `<span class="count">${q ? matchCount(rows.length, kept.length, q, 'pull requests') : `${rows.length} pull request${rows.length === 1 ? '' : 's'}`}${state.zoom ? ' in this branch' : ''} · newest first · ` +
     'double-click a row to open it on GitHub</span></div>';
   if (state.pulls && state.pulls.error) h += `<p class="empty-note">The pull requests could not be read from GitHub: ${esc(state.pulls.error)} ` +
     'The rest of the project is not affected; press Reload to try again.</p>';
   else if (!state.pulls) h += '<p class="empty-note">Only the open pull requests that the open work list names are shown: merged and closed ones ' +
     'can only be read from GitHub. To see them all, open the project with "Open from GitHub" (a private repository needs the saved token).</p>';
-  if (!rows.length) h += `<p class="empty-note">No ${state.pullKind === 'all' ? '' : PULL_STATES[state.pullKind].toLowerCase() + ' '}pull requests${state.zoom ? ' in this branch' : ''}.</p>`;
+  if (q && kept.length && !rows.length) h += noMatchNote(q, 'the number, title, branch, thread or nodes of the pull requests', state.pullKind === 'all' ? '' : ', switch to All');
+  else if (!rows.length) h += `<p class="empty-note">No ${state.pullKind === 'all' ? '' : PULL_STATES[state.pullKind].toLowerCase() + ' '}pull requests${state.zoom ? ' in this branch' : ''}.</p>`;
   else {
     h += '<table class="ttable"><thead><tr><th>Pull request</th><th>State</th><th>Opened</th><th>Merged / closed</th><th>Thread</th><th>Nodes</th></tr></thead><tbody>';
     rows.forEach((p, i) => {
       const first = p.nodes[0];
       h += `<tr data-pull="${i}"${first ? ` data-path="${esc(first.path)}"` : ''} class="${first && first.path === state.selected ? 'selected' : ''}" ` +
         `title="${esc(`Branch ${p.branch}${isLink(p.url) ? ' · double-click to open it on GitHub' : ''}`)}">` +
-        `<td>${isLink(p.url) ? `<a href="${esc(p.url)}" target="_blank" rel="noopener">#${esc(p.number)}</a>` : '#' + esc(p.number)} ${esc(p.title)}</td>` +
+        `<td>${isLink(p.url) ? `<a href="${esc(p.url)}" target="_blank" rel="noopener">${marked('#' + p.number, q)}</a>` : marked('#' + p.number, q)} ${marked(p.title, q)}` +
+        (q && !matchesAll(['#' + p.number, p.title, p.threadTitle, ...p.nodes.map(n => n.title)], q) ? whyLine('branch', p.branch, q) : '') + '</td>' +
         `<td><span class="badge pr-${p.state}">${p.draft && p.state === 'open' ? 'Draft' : PULL_STATES[p.state]}</span></td>` +
         `<td class="mono">${esc(p.created ? localTime(p.created) : p.since || '')}</td>` +
         `<td class="mono">${esc(p.closed ? localTime(p.closed) : '')}</td>` +
-        `<td>${isLink(p.thread) ? `<a href="${esc(p.thread)}" target="_blank" rel="noopener">${esc(p.threadTitle || 'thread')}</a>` : '<span class="empty-note">none</span>'}</td>` +
-        `<td>${p.nodes.map(n => `<button class="link" data-node="${esc(n.path)}" title="${esc(n.path || '(root)')}"><span class="area" style="--c:${mapColor(n)}">${esc(n.title)}</span></button>`).join(' ')}</td></tr>`;
+        `<td>${isLink(p.thread) ? `<a href="${esc(p.thread)}" target="_blank" rel="noopener">${marked(p.threadTitle || 'thread', q)}</a>` : '<span class="empty-note">none</span>'}</td>` +
+        `<td>${p.nodes.map(n => `<button class="link" data-node="${esc(n.path)}" title="${esc(n.path || '(root)')}"><span class="area" style="--c:${mapColor(n)}">${marked(n.title, q)}</span></button>`).join(' ')}</td></tr>`;
     });
     h += '</tbody></table>';
   }
@@ -3505,12 +3623,16 @@ function renderLog() {
   entries.sort((a, b) => (b.d.when || '').localeCompare(a.d.when || ''));
   const kinds = [['all', 'All'], ['decision', 'Decisions'], ['requirement', 'Requirements']];
   const replacedCount = hiddenReplaced + entries.filter(e => e.d.replacedBy).length;
+  const q = searchQuery(), total = entries.length;
+  if (q) entries.splice(0, entries.length, ...entries.filter(e => matchesAll([e.d.text, e.n.title, e.n.path || '(root)'], q)));
   let h = `<div class="lhead"><strong>Log</strong><div class="seg" id="logKind">` +
     kinds.map(([k, l]) => `<button data-kind="${k}" class="${state.logKind === k ? 'on' : ''}">${l}</button>`).join('') + '</div>' +
     (replacedCount ? `<div class="seg"><button id="logReplaced" class="${state.showReplaced ? 'on' : ''}" ` +
       `title="${state.showReplaced ? 'Hide' : 'Show'} the decisions that a later one overrides">Replaced (${replacedCount})</button></div>` : '') +
-    `<span class="count">${entries.length} entr${entries.length === 1 ? 'y' : 'ies'}${state.zoom ? ' in this branch' : ''}</span></div>`;
-  if (!entries.length) h += '<p class="empty-note">No dated decisions or requirements.</p>';
+    `<span class="count">${q ? matchCount(entries.length, total, q, 'entries') : `${entries.length} entr${entries.length === 1 ? 'y' : 'ies'}`}${state.zoom ? ' in this branch' : ''}</span></div>`;
+  if (q && total && !entries.length) h += noMatchNote(q, 'the text of the requirements and decisions or the title and path of their node',
+    (state.logKind !== 'all' ? ', switch to All' : '') + (hiddenReplaced ? ', show the replaced decisions' : ''));
+  else if (!entries.length) h += '<p class="empty-note">No dated decisions or requirements.</p>';
   let day = null;
   for (const e of entries) {
     const dd = e.d.when ? e.d.when.slice(0, 10) : 'No date';
@@ -3518,9 +3640,9 @@ function renderLog() {
     h += `<div class="entry${e.n.path === state.selected ? ' selected' : ''}${e.d.replacedBy ? ' replaced' : ''}" data-path="${esc(e.n.path)}">` +
       `<span class="when">${esc(e.d.when ? e.d.when.slice(11) : '')}</span>` +
       `<span class="kind${e.kind === 'requirement' ? ' req' : ''}">${e.kind === 'requirement' ? 'Requirement' : 'Decision'}</span>` +
-      `<div class="body md"><span class="who" style="color:${mapColor(e.n)}">${esc(e.n.title)}<span class="p">${esc(e.n.path || '(root)')}</span></span>` +
+      `<div class="body md"><span class="who" style="color:${mapColor(e.n)}">${marked(e.n.title, q)}<span class="p">${marked(e.n.path || '(root)', q)}</span></span>` +
       (e.d.replacedBy ? `<span class="repl">[replaced by ${e.d.replacedBy.node && e.d.replacedBy.node !== e.n ? esc(e.d.replacedBy.node.path) + ' ' : ''}${esc(e.d.replacedBy.when)}]</span>` : '') +
-      withBase(e.n, () => e.d.text.split('\n').map(inline).join('<br>')) + '</div></div>';
+      (q ? markTerms(e.d.text, q).replace(/\n/g, '<br>') : withBase(e.n, () => e.d.text.split('\n').map(inline).join('<br>'))) + '</div></div>';
   }
   list.innerHTML = h;
   list.scrollTop = scroll;
@@ -3563,7 +3685,7 @@ $('list').addEventListener('click', e => {
 // Questions view: ticks, chosen options and written answers update the answers without re-rendering the table.
 $('list').addEventListener('change', e => {
   const el = e.target;
-  if (el.id === 'qAll') { questionRows.forEach(x => { x.a.on = el.checked; }); return renderAll(); }
+  if (el.id === 'qAll') { questionRows.filter(x => x.shown).forEach(x => { x.a.on = el.checked; }); return renderAll(); }
   const a = el.dataset && el.dataset.q && qAnswers.get(el.dataset.q);
   if (!a) return;
   if (el.classList.contains('qon')) a.on = el.checked;
@@ -4468,7 +4590,7 @@ function closeSearch(blur) {
   if (blur) $('searchInput').blur();
 }
 
-// Jump to a found node: the views without the tree (Overview, Drafts, Questions, Log) switch to Tree.
+// Jump to a found node; only Tree and Project search nodes, so the view stays.
 function searchJump(path) {
   closeSearch(true);
   if (!state.nodes.has(path)) return;
@@ -4476,13 +4598,15 @@ function searchJump(path) {
   select(path, true);
 }
 
-const filteringThreads = () => state.view === 'threads';
-$('searchInput').addEventListener('input', () => { search.active = 0; if (filteringThreads()) renderThreads(); else renderSearch(); });
-$('searchInput').addEventListener('focus', () => { $('searchInput').select(); if (!filteringThreads()) renderSearch(); });
+// In every view but Tree and Project the box filters the view itself (viewer/buscador/busqueda-por-vista).
+const filteringView = () => !!viewSearch();
+$('searchInput').addEventListener('input', () => { search.active = 0; ovFind.at = 0; if (filteringView()) renderView(); else renderSearch(); });
+$('searchInput').addEventListener('focus', () => { $('searchInput').select(); if (!filteringView()) renderSearch(); });
 $('searchInput').addEventListener('blur', () => closeSearch(false));
 $('searchInput').addEventListener('keydown', e => {
-  if (filteringThreads()) {
-    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); $('searchInput').value = ''; $('searchInput').blur(); renderThreads(); }
+  if (filteringView()) {
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); $('searchInput').value = ''; $('searchInput').blur(); ovFind.at = 0; renderView(); }
+    else if (e.key === 'Enter' && state.view === 'overview') { e.preventDefault(); stepOverviewFind(e.shiftKey ? -1 : 1); }
     else if (e.key === 'Enter') { e.preventDefault(); $('searchInput').blur(); }
     return;
   }
