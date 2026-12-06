@@ -14,7 +14,7 @@ Muestra el nodo seleccionado: título, ruta, estado, chats vinculados, Summary, 
 - 2026-10-02 09:46 · Los enlaces relativos entre md dentro del texto saltan al nodo enlazado.
 - 2026-10-02 09:46 · Un botón en la cabecera de la página cuenta todos los avisos y los lista por nodo, con salto a cada uno.
 - 2026-10-02 10:38 · Sección "Threads" bajo los botones, con los chats del nodo (campo `threads`): las URL se abren en una pestaña nueva y el resto se muestra como texto para copiar.
-- 2026-10-02 10:38 · Botón "New sub-task": pide un título y copia el prompt de subtarea (ver `context-pack`).
+- 2026-10-02 10:38 · [replaced by 2026-12-06 19:05] Botón "New sub-task": pide un título y copia el prompt de subtarea (ver `context-pack`).
 - 2026-10-02 10:52 · Botón "Rename" (también F2 con el nodo seleccionado): abre el diálogo de `viewer/rename`.
 - 2026-10-02 11:50 · Sección "Requirements" entre Summary y Decisions, con los requisitos literales del propietario (bloque `## Requirements`), en cursiva y con su fecha. Si no hay, una nota explica cómo se rellena.
 - 2026-10-03 08:30 · [replaced by 2026-10-03 08:47] Las decisiones sustituidas salen atenuadas y tachadas, con la etiqueta "replaced by …"; un clic en ella lleva a la decisión vigente (en el mismo nodo o en otro) y la resalta.
@@ -24,6 +24,7 @@ Muestra el nodo seleccionado: título, ruta, estado, chats vinculados, Summary, 
 - 2026-10-03 15:55 · [replaced by model/avisos-de-desactualizacion 2026-10-03 17:31] Si el nodo tiene aviso de revisión (`model/avisos-de-desactualizacion`), la ficha muestra un bloque "⏱ Review", tras los avisos de formato, con cada dependencia que ha cambiado (enlace para saltar a ella, cuántas decisiones y la fecha de la última).
 
 - 2026-10-31 11:15 · Botones "Threads ▾" (`viewer/node-card/abrir-conversacion`), "New sub-task", "Rename" y "Open full document", que muestra el md entero renderizado con su cabecera. Se quita "Copy context pack": "New thread", dentro de "Threads ▾", copia el context pack y abre el chat del proyecto.
+- 2026-12-06 19:05 · Botón "New sub-task": pide un título y, con "Continue", abre la ventana "Context pack" con el prompt de subtarea y el botón "Copy and open chat", como "New thread" (ver `viewer/node-card/abrir-conversacion` y `context-pack`).
 ## Requirements
 - 2026-10-02 11:46 · Me gustaría poder acceder a los requerimientos escritos por mí relacionados con un nodo.
 - 2026-10-03 08:30 · Derived from format/decisiones-sustituidas: atenuar las decisiones sustituidas y enlazar a la que las sustituye.
@@ -33,3 +34,4 @@ Muestra el nodo seleccionado: título, ruta, estado, chats vinculados, Summary, 
 - 2026-10-03 15:18 · Derived from viewer/map/nodos-ocupados: mostrar el trabajo abierto del nodo con enlace a su PR y a su hilo.
 - 2026-10-03 15:55 · Derived from model/avisos-de-desactualizacion: mostrar en la ficha qué dependencias han cambiado después de la última decisión del nodo.
 - 2026-10-31 11:15 · Derived from viewer/node-card/abrir-conversacion: botón "Threads ▾" con "New thread", en lugar de "Open thread" y "Copy context pack".
+- 2026-12-06 19:05 · Derived from viewer/node-card/abrir-conversacion: New sub-task abre la ventana del context pack en vez de solo copiar.
