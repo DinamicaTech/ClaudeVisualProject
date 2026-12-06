@@ -3,7 +3,7 @@ title: Ficha del nodo
 depends_on: [model]
 ---
 ## Summary
-Muestra el nodo seleccionado: título, ruta, estado, chats vinculados, Summary, requisitos del propietario, Decisions, dependencias (propias y heredadas) y dependientes, avisos de formato y un acceso al md completo.
+Muestra el nodo seleccionado: título, ruta, estado, chats vinculados, Summary, requisitos del propietario, Decisions, dependencias (propias y heredadas) y dependientes, las Skills del proyecto que lo citan, avisos de formato y un acceso al md completo.
 
 ## Decisions
 - 2026-10-02 09:13 · Muestra los bloques fijos tal como están escritos; no se genera nada al vuelo.
@@ -25,6 +25,8 @@ Muestra el nodo seleccionado: título, ruta, estado, chats vinculados, Summary, 
 
 - 2026-10-31 11:15 · Botones "Threads ▾" (`viewer/node-card/abrir-conversacion`), "New sub-task", "Rename" y "Open full document", que muestra el md entero renderizado con su cabecera. Se quita "Copy context pack": "New thread", dentro de "Threads ▾", copia el context pack y abre el chat del proyecto.
 - 2026-12-06 19:05 · Botón "New sub-task": pide un título y, con "Continue", abre la ventana "Context pack" con el prompt de subtarea y el botón "Copy and open chat", como "New thread" (ver `viewer/node-card/abrir-conversacion` y `context-pack`).
+- 2026-12-06 19:15 · Derived from viewer/skills: la ficha añade, antes de "Used by", la sección "Cited by Skills" cuando alguna Skill del proyecto cita el nodo: cada Skill con la primera frase de su descripción; un clic lleva a su fila en la pestaña Skills.
+
 ## Requirements
 - 2026-10-02 11:46 · Me gustaría poder acceder a los requerimientos escritos por mí relacionados con un nodo.
 - 2026-10-03 08:30 · Derived from format/decisiones-sustituidas: atenuar las decisiones sustituidas y enlazar a la que las sustituye.
@@ -35,3 +37,4 @@ Muestra el nodo seleccionado: título, ruta, estado, chats vinculados, Summary, 
 - 2026-10-03 15:55 · Derived from model/avisos-de-desactualizacion: mostrar en la ficha qué dependencias han cambiado después de la última decisión del nodo.
 - 2026-10-31 11:15 · Derived from viewer/node-card/abrir-conversacion: botón "Threads ▾" con "New thread", en lugar de "Open thread" y "Copy context pack".
 - 2026-12-06 19:05 · Derived from viewer/node-card/abrir-conversacion: New sub-task abre la ventana del context pack en vez de solo copiar.
+- 2026-12-06 19:15 · Derived from viewer/skills: mostrar en la ficha las Skills que citan el nodo.

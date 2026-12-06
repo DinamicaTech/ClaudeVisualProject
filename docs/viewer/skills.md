@@ -1,14 +1,15 @@
 ---
 title: Skills
-depends_on: []
+depends_on: [build/github, viewer/map, viewer/node-card, viewer/rename, viewer/mover-nodo, viewer/buscador/busqueda-por-vista]
 status: draft
 threads:
   - 2026-12-06 09:20 · Valorar gestión de Skills en CVP | https://claude.ai/code/project/chan_01GmFabmbZMkMrshz1aTJxzL?thread=cmsg_01GmFabmbZMkMrshz1aTJxzLTUaqDTbx2J5hMzXoFPzTXx
+  - 2026-12-06 19:15 · Construir vista Skills del proyecto | https://claude.ai/code/project/chan_01GmFabmbZMkMrshz1aTJxzL?thread=cmsg_01GmFabmbZMkMrshz1aTJxzL8HTJyssvwbReoF9JX3NeT7
 ---
 ## Summary
-Pendiente de hacer: dar visibilidad en CVP a las Skills de cada proyecto que gestiona (las carpetas con un `SKILL.md` en `.claude/skills/`, procedimientos que el asistente carga solo cuando la tarea lo pide).
-Alcance decidido por Ronald: una pestaña "Skills" de solo lectura, con una fila por Skill (nombre, cuándo se usa, nodos y Skills que cita, último cambio y su texto) y aviso cuando cita un nodo que ya no existe; una marca en la tarjeta de los nodos que alguna Skill cita, deducida del propio `SKILL.md`; y que renombrar o mover un nodo corrija sus rutas dentro de las Skills.
-Solo con "Open from GitHub"; en modo carpeta local la pestaña lo explica. La página no crea ni edita Skills. Nació como idea en el lab (`creative-lab/skills`).
+Pestaña "Skills" del visor con las Skills del proyecto abierto (las carpetas con un `SKILL.md` en `.claude/skills/`, procedimientos que el asistente carga solo cuando la tarea lo pide), de solo lectura: una fila por Skill con su nombre, cuándo se usa, los nodos y las Skills que cita, su último cambio y su texto, y un aviso cuando cita un nodo que ya no existe.
+Los nodos citados llevan la marca "⚙N" en su tarjeta del mapa y la sección "Cited by Skills" en su ficha. Renombrar y Mover corrigen las rutas de los nodos dentro de las Skills.
+Solo con "Open from GitHub"; en modo carpeta local la pestaña lo explica. La página no crea ni edita Skills. Construida y pendiente de la validación de Ronald (sigue en draft hasta entonces). Nació como idea en el lab (`creative-lab/skills`).
 
 ## Decisions
 - 2026-12-06 09:20 · Creada en el lab como idea.
@@ -22,6 +23,11 @@ Solo con "Open from GitHub"; en modo carpeta local la pestaña lo explica. La p�
 - 2026-12-06 18:23 · [replaced by 2026-12-06 18:59] Propuesta del hilo, pendiente de la decisión de Ronald: (1) pestaña "Skills" de solo lectura, una fila por Skill con su nombre, cuándo se usa (su `description`), los nodos y las otras Skills que cita, su último cambio y un botón para leer el `SKILL.md` en el visor de la página; (2) en la tarjeta de cada nodo citado, una marca con las Skills que lo citan, deducida de las rutas `docs/…md` que aparecen en el `SKILL.md`, sin añadir nada al formato de los nodos ni al de las Skills; (3) en la pestaña, un aviso cuando una Skill cita un nodo que ya no existe. La página no crea ni edita Skills: eso lo hacen los hilos. Limitaciones a decidir: la carpeta `.claude/skills/` está fuera de la carpeta de docs, así que la página solo puede leerla en modo "Open from GitHub"; y al renombrar o mover un nodo la página hoy no reescribe las rutas dentro de las Skills.
 - 2026-12-06 18:59 · Alcance elegido por Ronald (respuestas 1 C y 2 A): (1) pestaña "Skills" de solo lectura, una fila por Skill con su nombre, cuándo se usa (su `description`), los nodos y las otras Skills que cita, su último cambio y un botón para leer el `SKILL.md` en el visor de la página; (2) en la tarjeta de cada nodo citado, una marca con las Skills que lo citan, deducida de las rutas `docs/…md` que aparecen en el `SKILL.md`, sin añadir nada al formato de los nodos ni al de las Skills; (3) en la pestaña, un aviso cuando una Skill cita un nodo que ya no existe; (4) renombrar o mover un nodo reescribe sus rutas dentro de las Skills. Las Skills solo se leen con "Open from GitHub"; en modo carpeta local la pestaña explica por qué no se ven. La página no crea ni edita Skills: eso lo hacen los hilos.
 - 2026-12-06 18:59 · Leaves the lab: draft. Ronald pide ejecutarla ahora en un hilo nuevo (respuesta 3 B); el nodo pasa de `creative-lab/skills` a `viewer/skills`, junto a las demás pestañas del visor. Es un cambio de pantalla y de Rename y Move: caso (b), espera su validación. El hilo que lo ejecute dirá en su desglose qué nodos toca (al menos `viewer/rename` y `viewer/mover-nodo` por el punto 4, y `build/github` por la lectura de `.claude/skills/`) y si conviene partir el punto 4 en una entrega aparte.
+- 2026-12-06 19:15 · Todo en una entrega: la reescritura de rutas al renombrar o mover va en la misma PR que la pestaña, sin partirla en un draft aparte. Elegido por Ronald (19:04, frente a la recomendación de partirla). Desglose aprobado por Ronald (19:05).
+- 2026-12-06 19:15 · Una Skill cita un nodo cuando su `SKILL.md` escribe la ruta del md del nodo desde la raíz del repositorio (`docs/datos/esquema.md`, o `docs/x/README.md` para una carpeta), como hacen las de ProContaVF; no cuentan las rutas relativas ni las carpetas. Una ruta de la carpeta de docs que no es nodo ni fichero del repositorio es un nodo inexistente (aviso rojo en la fila); la que es otro fichero (p. ej. `docs/.open-work.md`) se ignora. Otra Skill se cita por su nombre entre comillas invertidas (`` `entorno-hilo` ``) o como comando (`/entorno-hilo`).
+- 2026-12-06 19:15 · Columnas: Skill (nombre del front matter, con "md" que la abre en el visor de la página y "↗" que la abre en github.com), When it is used (su `description`), Nodes it cites (clic selecciona el nodo), Skills it cites (clic va a su fila) y Last change (fecha del último commit que la cambió, una consulta a GitHub por Skill y versión, solo con la pestaña abierta). Orden por nombre. Doble clic en una fila abre el `SKILL.md`. No respeta el zoom (Z): las Skills son del proyecto entero.
+- 2026-12-06 19:15 · Sin Skills que leer: en modo carpeta local la pestaña explica que están fuera de la carpeta de docs y ofrece "Open from GitHub…"; en un HTML autónomo dice que no las lleva; un repositorio sin `.claude/skills` lo dice, y un fallo de lectura se explica con "Reload".
+- 2026-12-06 19:15 · Al renombrar o mover con token, si las Skills no se pudieron leer de GitHub, la operación se para con un aviso en lugar de dejar rutas rotas.
 
 ## Requirements
 - 2026-12-06 09:15 · No hemos hecho ninguna gestión de Skills dentro del gestor del proyecto, básicamente porque no las he usado nunca ni tengo por la mano su creación y funcionamiento.
@@ -46,3 +52,4 @@ Solo con "Open from GitHub"; en modo carpeta local la pestaña lo explica. La p�
 - 2026-12-06 18:59 · answer: modo carpeta local → A, las Skills solo se ven con "Open from GitHub" y en local la pestaña lo explica.
 - 2026-12-06 18:59 · answer: qué hacemos con la idea → B, ejecutarla ahora en un hilo nuevo desde `viewer/skills`.
 - 2026-12-06 18:59 · draft: Añadir al visor la pestaña "Skills" con las Skills del proyecto abierto (`.claude/skills/*/SKILL.md`, leídas en modo "Open from GitHub"), la marca en las tarjetas de los nodos que cada Skill cita, el aviso de nodo inexistente y la reescritura de las rutas de las Skills al renombrar o mover un nodo, según las Decisions de este nodo.
+- 2026-12-06 19:15 · answer: ¿partir la reescritura de rutas al renombrar o mover en una entrega aparte? → Todo en una entrega.
