@@ -11,7 +11,7 @@ mockups:
 Muestra el árbol del proyecto como un mapa de tarjetas, de izquierda a derecha (cada columna es un nivel). Cada área de primer nivel tiene su color, que siguen sus líneas. Las dependencias van como etiquetas dentro de la tarjeta (clic para saltar); no hay flechas cruzadas. Los nodos draft tienen la tarjeta en gris claro, como desactivados, con la etiqueta DRAFT.
 Es la vista por defecto. En el selector "Tree / Project / Drafts / Log", "Tree" es este mapa de nodos y "Project" la vista en filas (`viewer/tree`). Comparte con el árbol la selección, la ficha y el doble clic.
 Los nodos con trabajo abierto llevan una etiqueta azul con el número de su PR (`viewer/map/nodos-ocupados`). Cuando un nodo tiene muchos hijos terminales inactivos, se apilan en una tarjeta "N nodes" (`viewer/map/pila-de-nodos`).
-La tecla Z hace zoom: las dos vistas muestran solo el nodo seleccionado y sus descendientes. Con "Tree edit mode" se mueve un nodo arrastrando su tarjeta (`viewer/mover-nodo`).
+La tecla Z hace zoom: las dos vistas muestran solo el nodo seleccionado y sus descendientes. Con "Tree edit mode" se mueve un nodo arrastrando su tarjeta (`viewer/mover-nodo`). Los nodos que cita alguna Skill del proyecto llevan la marca "⚙N" (`viewer/skills`).
 
 ## Decisions
 - 2026-10-02 10:23 · Ronald pide una vista visual de la jerarquía además del árbol; se añade a la v1 como vista "Map", por defecto.
@@ -40,6 +40,7 @@ La tecla Z hace zoom: las dos vistas muestran solo el nodo seleccionado y sus de
 - 2026-10-03 15:55 · [replaced by model/avisos-de-desactualizacion 2026-10-03 17:31] Un nodo con aviso de revisión (`model/avisos-de-desactualizacion`) lleva la etiqueta "⏱ review" en la tarjeta, y el tooltip del nodo lista las dependencias que han cambiado, con su fecha.
 - 2026-10-05 11:32 · 5 o más hijos terminales inactivos de un nodo se dibujan como una pila "N nodes" que se despliega con un clic; un salto a un nodo abre también las ramas plegadas que lo esconden (`viewer/map/pila-de-nodos`).
 - 2026-10-03 18:40 · Una tarjeta con preguntas abiertas (líneas `question:` de un draft) muestra "?N" en azul junto a ⚠ y ◆; al pasar el ratón lo explica, y la leyenda lo incluye. Elegido por Ronald (18:33) frente a una vista propia de preguntas o no hacer nada: las preguntas se leen en la ficha.
+- 2026-12-06 19:15 · Derived from viewer/skills: la tarjeta de un nodo que citan las Skills del proyecto lleva, junto a los avisos y las decisiones, la marca "⚙N" (N Skills); su tooltip las nombra. Solo cuenta la cita directa del md del nodo, sin heredarla a sus hijos.
 
 ## Requirements
 - 2026-10-02 12:24 · Con la tecla Z (Zoom) mostrar solo el nodo seleccionado y descendientes (recursivamente).
@@ -57,3 +58,4 @@ La tecla Z hace zoom: las dos vistas muestran solo el nodo seleccionado y sus de
 - 2026-10-03 15:55 · Derived from model/avisos-de-desactualizacion: mostrar en la tarjeta la marca "⏱ review" y, en el tooltip del nodo, qué dependencias han cambiado.
 - 2026-10-03 18:33 · La primera opción [marca "?N" en las tarjetas y columna "Questions" en Drafts para ver las preguntas no críticas pendientes]
 - 2026-10-05 11:32 · Derived from viewer/map/pila-de-nodos: apilar los hijos terminales inactivos y abrir lo plegado al saltar a un nodo.
+- 2026-12-06 19:15 · Derived from viewer/skills: marcar en la tarjeta los nodos que cita alguna Skill.

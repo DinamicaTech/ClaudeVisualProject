@@ -7,7 +7,7 @@ threads:
 ---
 ## Summary
 Cambia el nombre de un nodo desde la ficha (botón "Rename" o F2): su título y, si se marca la casilla, el nombre de su fichero o carpeta.
-Al cambiar el nombre cambia la ruta del nodo y la de todos sus descendientes, así que se reescriben todas las referencias a ellas dentro de docs.
+Al cambiar el nombre cambia la ruta del nodo y la de todos sus descendientes, así que se reescriben todas las referencias a ellas dentro de docs y, en un proyecto abierto desde GitHub, en las Skills del proyecto (`viewer/skills`).
 Con Mover (`viewer/mover-nodo`) escribe en la carpeta local o, en un proyecto de GitHub con token, con un commit directo a la rama principal (`build/github`); sin token copia un prompt para un hilo. El índice de nodos se regenera solo. No está en la instantánea de `build/html-autonomo`.
 
 ## Decisions
@@ -24,6 +24,7 @@ Con Mover (`viewer/mover-nodo`) escribe en la carpeta local o, en un proyecto de
 - 2026-10-03 15:18 · Igual que Mover: si trabajo abierto (`viewer/map/nodos-ocupados`) cambia alguno de los md que el cambio escribiría, el diálogo lo lista y no deja renombrar hasta que se fusione o cierre; se ve al abrir el diálogo si el md del propio nodo está ocupado.
 - 2026-10-03 17:40 · Al cambiar la ruta se actualizan `depends_on`, `replaced_by`, la ruta dentro de las marcas `[replaced by <ruta> <fecha hora>]` de las decisiones y los enlaces relativos entre md de todos los ficheros de docs; lo que está dentro de bloques de código no se toca. Vale igual para Mover (`viewer/mover-nodo`).
 - 2026-10-04 15:05 · En un proyecto de GitHub con token, el cambio se escribe con un solo commit en la rama principal (los ficheros movidos, editados y borrados, y el índice), planificado sobre lo que hay en GitHub en ese momento. Sin token, el botón pasa a "Copy prompt" y copia la tarea y la lista de ficheros para un hilo.
+- 2026-12-06 19:15 · Derived from viewer/skills: en un proyecto abierto desde GitHub, Renombrar corrige también las rutas de los md que cambian (`<docs>/<nodo>.md`) dentro de las Skills del proyecto: con token van en el mismo commit; sin token, el prompt para el hilo lista las Skills que corregir. La vista previa enumera las Skills que se editan. Desde una carpeta local la página no ve las Skills y no puede corregirlas; la vista previa lo dice, y la pestaña Skills avisará después del nodo que falta.
 
 ## Requirements
 - 2026-10-03 08:47 · Derived from viewer/mover-nodo: compartir con Mover la reescritura de referencias y el movimiento de ficheros, ahora también entre carpetas distintas.
@@ -31,3 +32,4 @@ Con Mover (`viewer/mover-nodo`) escribe en la carpeta local o, en un proyecto de
 - 2026-10-03 15:18 · Derived from viewer/map/nodos-ocupados: bloquear el renombrado cuando hay trabajo abierto en los ficheros que cambia, como en Mover.
 - 2026-10-03 17:40 · Derived from format/decisiones-sustituidas: reescribir también la ruta dentro de las marcas `[replaced by …]`.
 - 2026-10-04 15:05 · Derived from build/github: en un proyecto de GitHub, escribir con un commit si hay token, o copiar un prompt para un hilo si no lo hay.
+- 2026-12-06 19:15 · Derived from viewer/skills: reescribir las rutas de los nodos dentro de las Skills al renombrar.

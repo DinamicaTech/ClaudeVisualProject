@@ -18,6 +18,7 @@ Una Action ("CVP docs") mantiene en cada repositorio el índice de nodos y las r
 - 2026-10-04 15:05 · "Open from GitHub" acepta owner/repo o el enlace del repositorio; la carpeta de docs es `docs` si no se indica otra, y ha de tener `README.md`.
 - 2026-10-04 15:05 · La Action "CVP docs" regenera `.index.md` y pone al día el bloque "CVP rules" de `global-rules.md` en la rama principal: en CVP, en cada push con sus propias herramientas (`.github/workflows/cvp-docs.yml`); en los proyectos, en cada push, una vez al día y a demanda, descargando las herramientas del repositorio público de CVP (`tools/project/cvp-docs.yml`). Nunca baja unas reglas más nuevas que las de CVP (`update-rules.mjs --auto`). Ronald eligió la actualización automática de reglas (15:03).
 - 2026-10-06 11:35 · Imágenes de la portada (`viewer/overview`): con token se descargan por la API (también en repositorios privados) y se suben como blobs binarios en el mismo commit directo que su línea en el md de la raíz; sin token se ven desde raw.githubusercontent.com (solo repositorios públicos) y no se pueden cambiar. La descripción del repositorio, subtítulo de la portada, se lee una vez por sesión del navegador.
+- 2026-12-06 19:15 · Derived from viewer/skills: la lectura del repositorio también trae las Skills del proyecto (`.claude/skills/<nombre>/SKILL.md`, en la raíz del repositorio, fuera de la carpeta de docs) y la lista de todos sus ficheros, sin consultas extra: salen de la misma lista del árbol que ya se pedía. Un fallo al leerlas no impide abrir el proyecto: la pestaña Skills lo explica. Los commits de Renombrar y Mover pueden incluir ficheros fuera de la carpeta de docs (las Skills).
 
 ## Requirements
 - 2026-10-04 14:20 · Y no sería mejor que trabajase sobre GitHub (entiendo que es donde están los documentos más actualizados) ?
@@ -25,3 +26,4 @@ Una Action ("CVP docs") mantiene en cada repositorio el índice de nodos y las r
 - 2026-10-04 15:03 · Ok, entonces automático.
 - 2026-10-04 15:03 · Pues aplica el cambio para trabajar sobre GitHub. Si no hay token, tendrá funcionalidad limitada (solo repositorios públicos, etc.), con token ya será full.
 - 2026-10-06 11:35 · Derived from viewer/overview: leer imágenes (con token, por la API, que sirve para repos privados) y la descripción del repositorio, y subir ficheros binarios en el commit.
+- 2026-12-06 19:15 · Derived from viewer/skills: leer las Skills del repositorio (`.claude/skills/*/SKILL.md`) y poder escribirlas en el commit de Renombrar y Mover.

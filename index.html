@@ -39,6 +39,7 @@
   header #projectSel { font-weight: 600; max-width: 22em; }
   button.link { border: 0; background: none; padding: 0; color: var(--accent); cursor: pointer; text-align: left; }
   button.link:hover { text-decoration: underline; }
+  button.link.nowrap { white-space: nowrap; }
   code, pre { font-family: var(--mono); font-size: 12.5px; }
   code { background: var(--accent-soft); padding: 0 4px; border-radius: 4px; }
   pre { background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 10px; overflow: auto; }
@@ -154,6 +155,7 @@
   .node .s { font-size: 12px; color: var(--muted); margin-top: 3px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .node .meta { position: absolute; top: 8px; right: 12px; font: 11px var(--mono); color: var(--muted); display: flex; gap: 6px; }
   .node .meta .wb { color: var(--warn); }
+  .node .meta .sb { color: var(--muted); }   /* cited by Skills of the project (viewer/skills) */
   .node .meta .qb, .badge.q { color: var(--accent); font-weight: 600; }
   .node .tag { font: 10px/16px var(--mono); text-transform: uppercase; letter-spacing: .05em; border: 1px dashed currentColor; border-radius: 4px; padding: 0 5px; margin-left: 6px; color: var(--draft); vertical-align: 1px; }
   .node .chips { display: flex; gap: 4px; margin-top: 6px; overflow: hidden; }
@@ -251,6 +253,7 @@
   .decisions .repl, #list .entry .repl { font-size: 12px; color: var(--muted); font-style: normal; margin-right: 4px; display: inline-block; text-decoration: none; }
   .repl-toggle { margin-top: 6px; font-size: 12px; }
   .decisions li.flash { background: var(--accent-soft); transition: background .3s; }
+  .ftable tr.flash td { background: var(--accent-soft); transition: background .3s; }
   #list .entry.replaced .body { opacity: .5; }
   .decisions.reqs li > span:last-child { border-left: 3px solid var(--accent); padding-left: 10px; font-style: italic; }
   .links { list-style: none; padding: 0; margin: 0; }
@@ -334,7 +337,7 @@
 <body>
 <header>
   <span class="app">Claude Visual Project</span>
-  <div class="seg" id="viewSeg" hidden><button data-view="overview" title="The project's cover page: what it is and how it looks">Overview</button><button data-view="map">Tree</button><button data-view="tree">Project</button><button data-view="files" title="Every md file of the docs folder: its node, a short description and the thread that manages it; open the md or the thread from its row">Files</button><button data-view="mockups" title="Every mockup the threads made (the mockups lines of the nodes), as a list or as thumbnails; open the mockup or the thread that made it">Mockups</button><button data-view="drafts" title="Every draft node: pending tasks and work not yet validated">Drafts</button><button data-view="questions" title="Every open question (question: lines) of drafts and ideas; double-click one to discuss it in a new thread with the questions asked with it">Questions</button><button data-view="threads" title="Every thread of the project, newest first: its date, the nodes it worked on, what it was asked and its open pull request; double-click one to open it">Threads</button><button data-view="pulls" title="Every pull request of the repository, open, merged and closed, newest first, with its thread and nodes; read from GitHub, so only a project opened from GitHub shows them all">Pull requests</button><button data-view="log" title="Every decision and requirement of the project, newest first">Log</button></div>
+  <div class="seg" id="viewSeg" hidden><button data-view="overview" title="The project's cover page: what it is and how it looks">Overview</button><button data-view="map">Tree</button><button data-view="tree">Project</button><button data-view="files" title="Every md file of the docs folder: its node, a short description and the thread that manages it; open the md or the thread from its row">Files</button><button data-view="mockups" title="Every mockup the threads made (the mockups lines of the nodes), as a list or as thumbnails; open the mockup or the thread that made it">Mockups</button><button data-view="skills" title="The project's Skills (.claude/skills): when each one is used and which nodes it cites; read from GitHub, so only a project opened from GitHub shows them">Skills</button><button data-view="drafts" title="Every draft node: pending tasks and work not yet validated">Drafts</button><button data-view="questions" title="Every open question (question: lines) of drafts and ideas; double-click one to discuss it in a new thread with the questions asked with it">Questions</button><button data-view="threads" title="Every thread of the project, newest first: its date, the nodes it worked on, what it was asked and its open pull request; double-click one to open it">Threads</button><button data-view="pulls" title="Every pull request of the repository, open, merged and closed, newest first, with its thread and nodes; read from GitHub, so only a project opened from GitHub shows them all">Pull requests</button><button data-view="log" title="Every decision and requirement of the project, newest first">Log</button></div>
   <div id="searchBox" hidden><input id="searchInput" type="search" autocomplete="off" spellcheck="false" placeholder="Search nodes (Ctrl+K)" aria-label="Search nodes" aria-controls="searchResults"
     title="Find a node by its title, its path, the titles of its threads or the title of its open work, and jump to it. Ctrl+K or / to focus; ↑ ↓ to choose, Enter to jump, Esc to close"><div id="searchResults" role="listbox" hidden></div></div>
   <select id="projectSel" hidden title="Projects opened in this browser: choose one to open it"></select>
@@ -519,7 +522,7 @@ const state = {
   selected: null,     // selected node path
   expanded: new Set(),
   showRefs: true,
-  view: 'overview',   // 'overview', 'map' (Tree), 'tree' (Project), 'files', 'mockups', 'drafts', 'questions', 'threads', 'pulls' or 'log'
+  view: 'overview',   // 'overview', 'map' (Tree), 'tree' (Project), 'files', 'mockups', 'skills', 'drafts', 'questions', 'threads', 'pulls' or 'log'
   draftSort: { key: 'when', dir: -1 },
   fileSort: { key: 'file', dir: 1 },   // Files view (viewer/ficheros)
   logKind: 'all',     // 'all', 'decision' or 'requirement'
@@ -532,11 +535,15 @@ const state = {
   images: new Map(),  // images of the Overview (viewer/overview) and of the mockups (viewer/maquetas): docs-relative path -> { file } (folder) or { sha } (GitHub)
   mockupLayout: 'list', // Mockups view: 'list' or 'thumbs'
   ghHead: '',         // commit of the default branch the GitHub project was read at
+  skillFiles: null,   // the SKILL.md files of the repository ({ path, sha, text }), or null when the project is not read from GitHub (viewer/skills)
+  skillsError: '',    // why the Skills could not be read from GitHub
+  repoFiles: new Set(), // every file path of the GitHub repository, to tell a missing node from another file
+  skills: null,       // the Skills with what they cite (analyzeSkills), or null without skillFiles
 };
 
 const $ = id => document.getElementById(id);
 const viewCtl = $('viewCtl');   // the view switches: inside the map or on top of the Project rows
-const VIEWS = ['overview', 'map', 'tree', 'files', 'mockups', 'drafts', 'questions', 'threads', 'pulls', 'log'];
+const VIEWS = ['overview', 'map', 'tree', 'files', 'mockups', 'skills', 'drafts', 'questions', 'threads', 'pulls', 'log'];
 // ---------------------------------------------------------------------------
 // Folder access (File System Access API) and handle persistence for F5
 // ---------------------------------------------------------------------------
@@ -719,7 +726,11 @@ async function reload() {
       : d.images;
     state.ghHead = d.head || '';
     state.wipFiles = d.wipFiles || [];
+    state.skillFiles = d.skillFiles || null;
+    state.skillsError = d.skillsError || '';
+    state.repoFiles = d.repoFiles || new Set();
     state.nodes = buildNodes();
+    refreshSkills();
     state.openWork = parseOpenWork(d.openWork);
     state.indexText = d.indexText;
   } catch (e) {
@@ -952,7 +963,10 @@ async function ghState(g) {
   const pre = g.docs ? g.docs + '/' : '';
   const entries = t.tree.filter(e => e.type === 'blob' && e.path.startsWith(pre))
     .map(e => ({ path: e.path.slice(pre.length), sha: e.sha, mode: e.mode }));
-  return { head, tree, entries };
+  // The Skills (viewer/skills) live outside the docs folder: their entries keep their repository path.
+  const blobs = t.tree.filter(e => e.type === 'blob');
+  const skillEntries = blobs.filter(e => SKILL_FILE_RE.test(e.path)).map(e => ({ path: e.path, sha: e.sha, mode: e.mode }));
+  return { head, tree, entries, skillEntries, repoFiles: new Set(blobs.map(e => e.path)) };
 }
 
 // Without a token files come from raw.githubusercontent.com, which does not count against the API's hourly limit.
@@ -994,7 +1008,31 @@ async function ghRead(g) {
   const files = await mapLimit(s.entries.filter(e => isDocMd(e.path)), 8, async e => ({ path: e.path, text: await ghBlob(g, s.head, e) }));
   const hidden = async name => { const e = s.entries.find(x => x.path === name); return e ? ghBlob(g, s.head, e) : null; };
   const openWork = await hidden(OPEN_WORK_FILE);
-  return { ...s, files, openWork, indexText: await hidden(INDEX_FILE), wipFiles: await ghWipFiles(g, s, openWork) };
+  return { ...s, files, openWork, indexText: await hidden(INDEX_FILE), wipFiles: await ghWipFiles(g, s, openWork), ...await ghSkills(g, s) };
+}
+
+// The SKILL.md files of the repository (viewer/skills), with their repository path. A failure here does not stop the docs:
+// it is kept as skillsError and the Skills view explains it.
+async function ghSkills(g, s) {
+  try {
+    const skillFiles = await mapLimit(s.skillEntries, 8, async e => {
+      if (blobCache.has(e.sha)) return { ...e, text: blobCache.get(e.sha) };
+      let text;
+      if (ghToken()) text = await ghFetch(`${ghRepoApi(g)}/git/blobs/${e.sha}`, { raw: true });
+      else {
+        let r;
+        try { r = await fetch(`https://raw.githubusercontent.com/${encodeURIComponent(g.owner)}/${encodeURIComponent(g.repo)}/${encPath(s.head)}/${encPath(e.path)}`); }
+        catch (x) { throw new Error('GitHub cannot be reached. Check the connection.'); }
+        if (!r.ok) throw new Error(`GitHub answered ${r.status} for ${e.path}.`);
+        text = await r.text();
+      }
+      blobCache.set(e.sha, text);
+      return { ...e, text };
+    });
+    return { skillFiles, skillsError: '' };
+  } catch (e) {
+    return { skillFiles: [], skillsError: e && e.message || String(e) };
+  }
 }
 
 // A file of the docs folder as branch `ref` has it, or null if that branch does not have it.
@@ -1057,11 +1095,11 @@ function buildNodes() {
 const mainNodes = () => [...state.nodes.values()].filter(n => !n.wip);
 
 // One commit on the default branch with every change, on top of `base` (the ghRead the changes were planned on).
-// ops, with paths relative to the docs folder: { path, text } writes a file, { path, sha, mode } puts an
+// ops, with paths relative to the docs folder (or to the repository root, with repo: true): { path, text } writes a file, { path, sha, mode } puts an
 // existing file there, { path, del: true } deletes it.
 async function ghCommit(base, ops, message) {
   const g = state.gh;
-  const tree = ops.map(o => ({ path: ghPath(g, o.path), mode: o.mode || '100644', type: 'blob',
+  const tree = ops.map(o => ({ path: o.repo ? o.path : ghPath(g, o.path), mode: o.mode || '100644', type: 'blob',
     ...(o.del ? { sha: null } : o.text != null ? { content: o.text } : { sha: o.sha }) }));
   const t = await ghFetch(`${ghRepoApi(g)}/git/trees`, { method: 'POST', body: { base_tree: base.tree, tree } });
   const c = await ghFetch(`${ghRepoApi(g)}/git/commits`, { method: 'POST', body: { message, tree: t.sha, parents: [base.head] } });
@@ -1864,6 +1902,80 @@ function claudeProjectLine(text) {
   return u ? u[1] : null;
 }
 
+// Skills (viewer/skills): the project's Agent Skills, .claude/skills/<name>/SKILL.md at the repository root. The page reads
+// them only from GitHub (they are outside the docs folder), shows them in the Skills view and marks the nodes they cite:
+// a node is cited when its md file's repository path (e.g. docs/datos/esquema.md) is written in the SKILL.md.
+const SKILL_FILE_RE = /^\.claude\/skills\/([^/]+)\/SKILL\.md$/;
+// A path of an md file written in a text: after a start of line, a space, a quote, a backtick or a bracket.
+const SKILL_PATH_RE = /(^|[\s`'"(\[<])((?:\.\/)?[\w.-]+(?:\/[\w.-]+)*\.md)(?=$|[\s`'")\]>.,;:!?])/gm;
+
+// The name and description of a SKILL.md front matter (a value may be quoted, or a ">" or "|" block on the lines below).
+function parseSkill(text) {
+  const lines = String(text || '').replace(/\r\n?/g, '\n').split('\n');
+  const out = { name: '', description: '' };
+  if ((lines[0] || '').trim() !== '---') return out;
+  for (let k = 1; k < lines.length && lines[k].trim() !== '---'; k++) {
+    const m = lines[k].match(/^(name|description)\s*:\s*(.*?)\s*$/);
+    if (!m) continue;
+    let v = m[2];
+    if (/^[|>][-+]?$/.test(v)) {
+      const parts = [];
+      while (k + 1 < lines.length && lines[k + 1].trim() !== '---' && (/^\s+\S/.test(lines[k + 1]) || lines[k + 1].trim() === '')) parts.push(lines[++k].trim());
+      v = parts.join(v[0] === '|' ? '\n' : ' ').trim();
+    } else v = unquote(v);
+    out[m[1]] = v;
+  }
+  return out;
+}
+
+// The md files of the docs folder that a SKILL.md names, docs-relative, once each and in order. `prefix` is the
+// docs folder as written from the repository root, with its final slash ('' when the docs are the repository root).
+function skillRefs(text, prefix) {
+  const out = [];
+  for (const m of String(text || '').matchAll(SKILL_PATH_RE)) {
+    const p = m[2].replace(/^\.\//, '');
+    if (!p.startsWith(prefix)) continue;
+    const f = p.slice(prefix.length);
+    if (f && !out.includes(f)) out.push(f);
+  }
+  return out;
+}
+
+// The SKILL.md text with every docs path that `mapFile` moves (docs-relative path -> new path, or null) rewritten.
+function rewriteSkillText(text, prefix, mapFile) {
+  return String(text).replace(SKILL_PATH_RE, (all, before, raw) => {
+    const dot = raw.startsWith('./') ? './' : '', p = raw.slice(dot.length);
+    if (!p.startsWith(prefix)) return all;
+    const to = mapFile(p.slice(prefix.length));
+    return to ? before + dot + prefix + to : all;
+  });
+}
+
+// Each Skill with what it cites. `files` are the SKILL.md files ({ path, text }, repository paths), `nodes` the model,
+// `repoFiles` every file path of the repository. A cited md that is no node and no file of the repository is missing;
+// one that exists but is no node (e.g. docs/.open-work.md) is left out. Other Skills are cited by their name
+// in backticks (`name`) or as a command (/name).
+function analyzeSkills(files, nodes, prefix, repoFiles) {
+  const byFile = new Map();
+  for (const n of nodes.values()) if (n.file && !byFile.has(n.file)) byFile.set(n.file, n);
+  const skills = files.map(f => {
+    const dir = f.path.match(SKILL_FILE_RE);
+    const meta = parseSkill(f.text);
+    return { path: f.path, text: f.text, sha: f.sha || '', folder: dir ? dir[1] : f.path, name: meta.name || (dir ? dir[1] : f.path), description: meta.description };
+  }).sort((a, b) => a.name.localeCompare(b.name));
+  const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  for (const s of skills) {
+    s.cites = []; s.missing = [];
+    for (const f of skillRefs(s.text, prefix)) {
+      const n = byFile.get(f);
+      if (n) s.cites.push({ file: f, path: n.path });
+      else if (!repoFiles.has(prefix + f)) s.missing.push(f);
+    }
+    s.skills = skills.filter(o => o !== s && new RegExp('`/?' + reEsc(o.name) + '`|(^|\\s)/' + reEsc(o.name) + '(?![\\w-])', 'm').test(s.text)).map(o => o.name);
+  }
+  return skills;
+}
+
 // ---------------------------------------------------------------------------
 // Context pack
 // ---------------------------------------------------------------------------
@@ -2612,6 +2724,7 @@ const VIEW_SEARCH = {
   overview: ['Find in overview', 'Highlight these words in the overview text. Enter goes to the next one, Shift+Enter to the previous one; Esc clears'],
   files: ['Filter files', 'Show only the md files with these words in their path, their node\'s title, their Summary or their thread\'s title; Esc clears'],
   mockups: ['Filter mockups', 'Show only the mockups with these words in their title, date, node or thread; Esc clears'],
+  skills: ['Filter skills', 'Show only the Skills with these words in their name, in when they are used, or in the nodes and Skills they cite; Esc clears'],
   drafts: ['Filter drafts', 'Show only the drafts with these words in their title, path, area or requirements (their pending task); Esc clears'],
   questions: ['Filter questions', 'Show only the open questions with these words in the question and its options, its node or the thread where it was asked; Esc clears'],
   threads: ['Filter threads', 'Show only the threads with these words: first those that have them in their title or in what they were asked, then, apart, those that have them in the requirements and decisions of their nodes; Esc clears'],
@@ -2651,6 +2764,7 @@ function renderView() {
   if (state.view === 'tree') renderTree();
   else if (state.view === 'files') renderFiles();
   else if (state.view === 'mockups') renderMockups();
+  else if (state.view === 'skills') renderSkills();
   else if (state.view === 'drafts') renderDrafts();
   else if (state.view === 'questions') renderQuestions();
   else if (state.view === 'threads') renderThreads();
@@ -2665,7 +2779,7 @@ function renderAll() {
   $('tree').hidden = state.view !== 'tree';
   $('map').hidden = state.view !== 'map';
   if (state.view === 'map') $('map').prepend(viewCtl);
-  $('list').hidden = !['files', 'mockups', 'drafts', 'questions', 'threads', 'pulls', 'log'].includes(state.view);
+  $('list').hidden = !['files', 'mockups', 'skills', 'drafts', 'questions', 'threads', 'pulls', 'log'].includes(state.view);
   $('overview').hidden = state.view !== 'overview';
   $('card').hidden = state.view === 'overview';
   $('refsToggleLabel').hidden = !$('list').hidden;
@@ -2907,7 +3021,9 @@ function renderMap() {
       `<div class="p">${esc(n.path || docsPrefix())}</div>` +
       (summary ? `<div class="s">${esc(summary)}</div>` : '') +
       `<div class="meta">${questionCount(n) ? `<span class="qb" title="Open questions to resolve with the owner (question: lines in Requirements)">?${questionCount(n)}</span>` : ''}` +
-      `${n.warnings.length ? `<span class="wb">⚠${n.warnings.length}</span>` : ''}${n.file ? `<span title="Decisions in force${n.decisions.length > activeDecisions(n).length ? ` (${n.decisions.length - activeDecisions(n).length} replaced, not counted)` : ''}">${activeDecisions(n).length}◆</span>` : ''}</div>` +
+      `${n.warnings.length ? `<span class="wb">⚠${n.warnings.length}</span>` : ''}` +
+      `${skillsCiting(n).length ? `<span class="sb" title="Cited by the Skills ${esc(skillsCiting(n).map(x => x.name).join(', '))} (see the Skills tab)">⚙${skillsCiting(n).length}</span>` : ''}` +
+      `${n.file ? `<span title="Decisions in force${n.decisions.length > activeDecisions(n).length ? ` (${n.decisions.length - activeDecisions(n).length} replaced, not counted)` : ''}">${activeDecisions(n).length}◆</span>` : ''}</div>` +
       chips + `</div></foreignObject>` +
       (n.children.length ? `<g class="tog" data-toggle="${esc(n.path)}" transform="translate(${W} ${it.h / 2})"><title>${mapCollapsed.has(n.path) ? 'Expand' : 'Collapse'}</title>` +
         `<circle r="9"/><text y="4.5" text-anchor="middle">${mapCollapsed.has(n.path) ? '+' : '−'}</text></g>` : '') +
@@ -3244,6 +3360,84 @@ function renderMockups() {
   list.scrollTop = scroll;
   for (const img of list.querySelectorAll('img[data-mimg]'))
     imageSrc(img.dataset.mimg).then(src => { if (src) img.src = src; }).catch(e => { img.alt = `${img.alt} (${e && e.message || e})`; });
+}
+
+// Skills (viewer/skills): the project's Skills, one row per .claude/skills/<name>/SKILL.md, by name: when it is used
+// (its description), the nodes it cites (a red mark for a cited md that no longer exists), the other Skills it cites and
+// its last change (the date of the last commit that changed it, asked to GitHub once per version while the view is open).
+// Read-only: threads create and edit Skills. Only a project read from GitHub has them; elsewhere the view says why.
+function refreshSkills() {
+  state.skills = state.skillFiles ? analyzeSkills(state.skillFiles, state.nodes, docsPrefix(), state.repoFiles) : null;
+}
+// The Skills that cite node n, by name.
+const skillsCiting = n => !n || !n.file || !state.skills ? [] : state.skills.filter(s => s.cites.some(c => c.file === n.file));
+
+let skillList = [], skillFlash = '';
+const skillDates = new Map();   // SKILL.md blob sha -> { when } or { error }, so each version is asked once
+function loadSkillDates() {
+  const g = state.gh, todo = (state.skills || []).filter(s => s.sha && !skillDates.has(s.sha));
+  if (!g || !todo.length) return;
+  for (const s of todo) skillDates.set(s.sha, { loading: true });
+  Promise.all(todo.map(s => ghFetch(`${ghRepoApi(g)}/commits?sha=${encodeURIComponent(g.branch)}&path=${encodeURIComponent(s.path)}&per_page=1`)
+    .then(c => skillDates.set(s.sha, c.length ? { when: localTime(c[0].commit.committer.date || c[0].commit.author.date) } : { error: 'GitHub lists no commit for it' }),
+      e => skillDates.set(s.sha, { error: e.message }))))
+    .then(() => { if (state.view === 'skills') renderView(); });
+}
+
+function renderSkills() {
+  const list = $('list');
+  const scroll = list.scrollTop;
+  const head = extra => `<div class="lhead"><strong>Skills</strong><span class="count">${extra}</span></div>`;
+  const where = `<code>.claude/skills/&lt;name&gt;/SKILL.md</code>`;
+  if (!state.skills) {
+    list.innerHTML = head('') + (state.snapshot
+      ? `<p class="empty-note">This is an exported snapshot of the docs, and it does not carry the project's Skills (${where}, outside the docs folder). Open the project with "Open from GitHub" in the page to see them.</p>`
+      : `<p class="empty-note">The project's Skills live in ${where} at the root of its repository, outside the docs folder, and the page can only read the docs folder you opened from your disk. ` +
+        `Open the project from its GitHub repository to see them; the page then reads the whole repository.</p><p><button id="skillsOpenGh" title="Open a project from its GitHub repository (owner/repo and docs folder)">Open from GitHub…</button></p>`);
+    return;
+  }
+  loadSkillDates();
+  const all = state.skills;
+  const q = searchQuery();
+  const title = c => (state.nodes.get(c.path) || {}).title || c.path;
+  const rows = skillList = all.filter(s => matchesAll([s.name, s.description, ...s.cites.flatMap(c => [title(c), c.path]), ...s.missing, ...s.skills], q));
+  const broken = all.filter(s => s.missing.length).length;
+  let h = head((q ? matchCount(rows.length, all.length, q, 'Skills') : `${all.length} Skill${all.length === 1 ? '' : 's'}`) +
+    (broken ? ` · <span class="badge warn" title="Skills that cite an md of the docs folder that no longer exists">⚠ ${broken} with a missing node</span>` : '') +
+    ' · read-only: threads create and edit them · "md" shows the whole SKILL.md · double-click a row to read it');
+  if (state.skillsError) h += `<p class="empty-note">The Skills could not be read from GitHub: ${esc(state.skillsError)} Press Reload to try again.</p>`;
+  else if (!all.length) h += `<p class="empty-note">This repository has no Skills: no ${where}. A Skill is a procedure that the assistant loads only when a task matches its description; threads create them, and the page shows them here.</p>`;
+  else if (q && !rows.length) h += noMatchNote(q, 'the name, description and cited nodes of the Skills');
+  else {
+    h += '<table class="ftable"><thead><tr><th>Skill</th><th title="Its description: when the assistant uses it">When it is used</th>' +
+      '<th title="The nodes whose md the Skill names (e.g. docs/x.md); a node card shows the Skills that cite it">Nodes it cites</th><th>Skills it cites</th>' +
+      '<th title="Date of the last commit that changed its SKILL.md">Last change</th></tr></thead><tbody>';
+    h += rows.map((s, i) => {
+      const d = skillDates.get(s.sha) || {};
+      const nodes = s.cites.map(c => { const n = state.nodes.get(c.path); return `<button class="link area" style="--c:${n ? mapColor(n) : 'var(--muted)'}" data-node="${esc(c.path)}" title="${esc(docsPrefix() + c.file)}. Click to select it">${marked(title(c), q)}</button>`; })
+        .concat(s.missing.map(f => `<span class="badge warn" title="The Skill names ${esc(docsPrefix() + f)}, which is no node and no file of the repository: it was renamed, moved or deleted. Correct the Skill in a thread.">⚠ ${marked(docsPrefix() + f, q)}</span>`));
+      const others = s.skills.map(x => `<button class="link nowrap" data-skill-go="${esc(x)}" title="Go to this Skill">${marked(x, q)}</button>`);
+      return `<tr data-skill="${i}" class="${s.name === skillFlash ? 'flash' : ''}" title="${esc(s.path)}">` +
+        `<td class="mono ffile">${marked(s.name, q)}<button class="link fmd" data-skill-md="${i}" title="Show the whole SKILL.md in the page">md</button>` +
+        ` <a class="fmd" href="https://github.com/${encodeURIComponent(state.gh.owner)}/${encodeURIComponent(state.gh.repo)}/blob/${encPath(state.gh.branch || 'main')}/${encPath(s.path)}" target="_blank" rel="noopener" title="Open it on github.com">↗</a></td>` +
+        `<td class="fdesc"><div class="clamp" title="${esc(s.description)}">${marked(s.description || '(no description)', q)}</div></td>` +
+        `<td>${nodes.join(' ') || '<span style="color: var(--muted)">none</span>'}</td>` +
+        `<td>${others.join(', ') || '<span style="color: var(--muted)">none</span>'}</td>` +
+        `<td class="mono">${d.when ? esc(d.when) : d.error ? `<span title="${esc(d.error)}" style="color: var(--muted)">unknown</span>` : '<span style="color: var(--muted)">…</span>'}</td></tr>`;
+    }).join('') + '</tbody></table>';
+  }
+  list.innerHTML = h;
+  list.scrollTop = scroll;
+  const f = skillFlash && list.querySelector('tr.flash');
+  if (f) { f.scrollIntoView({ block: 'center' }); skillFlash = ''; setTimeout(() => f.classList.remove('flash'), 1500); }
+}
+const showSkill = s => showDoc(s.path, { file: '', path: '' }, s.text);
+// Goes to the Skills view with that Skill's row in sight.
+function goToSkill(name) {
+  skillFlash = name;
+  $('searchInput').value = '';
+  state.view = 'skills';
+  renderAll();
 }
 
 // Questions: every open question of the drafts, in tree order, numbered. Double-click opens the thread
@@ -3658,6 +3852,11 @@ $('list').addEventListener('click', e => {
   }
   const md = e.target.closest('[data-md]');
   if (md && state.nodes.has(md.dataset.md)) return openDoc(state.nodes.get(md.dataset.md));
+  const smd = e.target.closest('[data-skill-md]');
+  if (smd) return showSkill(skillList[+smd.dataset.skillMd]);
+  const sgo = e.target.closest('[data-skill-go]');
+  if (sgo) return goToSkill(sgo.dataset.skillGo);
+  if (e.target.closest('#skillsOpenGh')) return openGitHubDialog();
   const kb = e.target.closest('#logKind button');
   if (kb) { state.logKind = kb.dataset.kind; return renderAll(); }
   const tk = e.target.closest('#threadKind button');
@@ -3728,6 +3927,8 @@ $('list').addEventListener('dblclick', e => {
     if (url) window.open(url, '_blank', 'noopener');
     return;
   }
+  const sk = state.view === 'skills' && e.target.closest('tr[data-skill]');
+  if (sk) return showSkill(skillList[+sk.dataset.skill]);
   const tr = state.view === 'threads' && e.target.closest('tr[data-thread]');
   if (tr) {
     const r = threadList[+tr.dataset.thread];
@@ -3826,6 +4027,11 @@ function renderCard() {
   } else h += '<p class="empty-note">No dependencies.</p>';
   h += '</section>';
 
+  const sk = skillsCiting(n);
+  if (sk.length) h += '<section><h2>Cited by Skills</h2><ul class="links">' + sk.map(x =>
+    `<li><button class="link" data-skill-go="${esc(x.name)}" title="Go to this Skill in the Skills tab">${esc(x.name)}</button>` +
+    (x.description ? `<span class="via">${esc(firstSentence(x.description))}</span>` : '') + '</li>').join('') + '</ul></section>';
+
   h += '<section><h2>Used by</h2>' + (n.dependents.length
     ? '<ul class="links">' + n.dependents.map(d => `<li>${nodeLink(d)}</li>`).join('') + '</ul>'
     : '<p class="empty-note">No node depends on this one.</p>') + '</section>';
@@ -3837,6 +4043,7 @@ function renderCard() {
   if (!state.snapshot && !n.wip) $('renameBtn').onclick = () => openRename(n);
   if (n.file) $('openDocBtn').onclick = () => openDoc(n);
   for (const b of card.querySelectorAll('[data-wip]')) b.onclick = () => showWip(n, b.dataset.wip);
+  for (const b of card.querySelectorAll('[data-skill-go]')) b.onclick = () => goToSkill(b.dataset.skillGo);
 }
 
 // The node's threads (viewer/node-card/abrir-conversacion). The card's "Threads ▾" button opens a menu:
@@ -4141,6 +4348,31 @@ function planChanges(files, node, from, to, { title = null, convert = null, addD
 }
 const planRename = (files, node, title, newPath) => planChanges(files, node, node.path, newPath, { title });
 
+// The Skills (viewer/skills) that name an md file of the moved node or its descendants, with those paths rewritten:
+// { path, text }, repository paths. `skillFiles` are the SKILL.md files read from GitHub ([] elsewhere).
+function planSkillChanges(skillFiles, from, to, convert = null) {
+  const converted = convert && convert.replace(/\.md$/i, '') + '/README.md';
+  const mapFile = f => f === convert ? converted : from !== to ? moveFile(f, from, to) : null;
+  const out = [];
+  for (const f of skillFiles || []) {
+    const text = rewriteSkillText(f.text, docsPrefix(), mapFile);
+    if (text !== f.text) out.push({ path: f.path, text });
+  }
+  return out;
+}
+// The preview lines of Rename and Move about the Skills, and what the page does with paths outside the docs folder.
+function skillsPreview(skillChanges, moves) {
+  let h = skillChanges.length ? '<p>Edits in the Skills:</p><ul>' + skillChanges.map(c => `<li>${esc(c.path)}</li>`).join('') + '</ul>' : '';
+  if (!moves) return h;
+  return h + '<p class="empty-note">' + (state.gh
+    ? 'Paths written in the project\'s Skills (.claude/skills) are updated too; other paths outside the docs folder are not.'
+    : 'Paths written outside the docs folder are not updated. That includes the project\'s Skills (.claude/skills): the page cannot see them from a folder on disk, so open the project from GitHub to update them too.') + '</p>';
+}
+// The extra prompt lines of Rename and Move without a token: the Skills to correct as well.
+const skillPromptLines = skillChanges => skillChanges.length
+  ? ['Also rewrite those node paths where these Skills of the repository name them (outside the docs folder, as repository paths such as ' + docsPrefix() + '<node>.md):',
+    ...skillChanges.map(c => `- ${c.path}`)] : [];
+
 // --- File System Access helpers -------------------------------------------
 
 async function dirAt(path, create) {
@@ -4212,8 +4444,8 @@ function updateRenamePreview(n) {
   let h = '';
   if (moved.length) h += '<p>Moves:</p><ul>' + moved.map(c => `<li>${esc(p + c.path)} → ${esc(p + c.newPath)}</li>`).join('') + '</ul>';
   if (edited.length) h += '<p>Edits:</p><ul>' + edited.map(c => `<li>${esc(p + c.path)}</li>`).join('') + '</ul>';
-  if (newPath !== n.path) h += '<p class="empty-note">' + (n.file && !isReadme(n.file) ? '' : 'Other files inside the folder (images, etc.) move with it. ') +
-    'Paths written outside the docs folder are not updated.</p>';
+  if (newPath !== n.path && !(n.file && !isReadme(n.file))) h += '<p class="empty-note">Other files inside the folder (images, etc.) move with it.</p>';
+  h += skillsPreview(problem ? [] : planSkillChanges(state.skillFiles, n.path, newPath), newPath !== n.path);
   $('renPreview').innerHTML = h;
   // Before any edit, the node's own md tells whether a rename would be blocked.
   const work = openWorkCheck(changes.length ? changes : n.file ? [{ path: n.file }] : []);
@@ -4260,8 +4492,9 @@ async function doRename(n) {
     const task = `rename the node ${from || '(root)'} "${n.title}"` + (title !== null && title !== n.title ? `: new title "${title}"` : '') +
       (to !== from ? `${title !== null && title !== n.title ? ',' : ':'} new node path ${to}` : '') + '.';
     $('renDialog').close();
-    return copyText(changePrompt(task, changes), 'Rename prompt', 'Paste it in a new thread: without a GitHub token the page cannot write to the repository.');
+    return copyText(changePrompt(task, changes, skillPromptLines(planSkillChanges(state.skillFiles, from, to))), 'Rename prompt', 'Paste it in a new thread: without a GitHub token the page cannot write to the repository.');
   }
+  let skillOps = [];
   try {
     if (!state.gh && await state.dir.requestPermission({ mode: 'readwrite' }) !== 'granted')
       return fail('The browser did not grant permission to write to the folder.');
@@ -4278,8 +4511,10 @@ async function doRename(n) {
 
     if (state.gh) {
       if (to !== from && ghTaken(d.entries, to)) return fail(`${docsPrefix() + to} already exists.`);
+      if (d.skillsError) return fail(`The Skills of the repository could not be read, so their paths could not be updated: ${d.skillsError} Press Reload and try again.`);
       const ops = moveOps(d.entries, changes, from, to);
-      await ghCommit(d, [...ops, ...indexOps(d, ops)], `Rename ${from || 'the root node'}` + (to !== from ? ` to ${to}` : '') +
+      skillOps = planSkillChanges(d.skillFiles, from, to).map(c => ({ ...c, repo: true }));
+      await ghCommit(d, [...ops, ...skillOps, ...indexOps(d, ops)], `Rename ${from || 'the root node'}` + (to !== from ? ` to ${to}` : '') +
         (title !== null && title !== fresh.title ? ` (title "${title}")` : '') + ', from Claude Visual Project');
     } else if (to !== from) {
       const parentDir = await dirAt(parentPathOf(from), false);
@@ -4307,7 +4542,7 @@ async function doRename(n) {
     $('renDialog').close();
     await reload();
     select(to, true);
-    toast(`Renamed. ${changes.length} file${changes.length === 1 ? '' : 's'} changed ` +
+    toast(`Renamed. ${changes.length} file${changes.length === 1 ? '' : 's'} changed${skillOps.length ? ` and ${skillOps.length} Skill${skillOps.length === 1 ? '' : 's'} corrected` : ''} ` +
       (state.gh ? `and committed to ${state.gh.branch} on GitHub.` : 'on disk; commit them in git.'));
   } catch (e) {
     fail('Could not finish the rename: ' + (e && e.message || e) + (state.gh ? '' : '. Press Reload and check the folder.'));
@@ -4391,8 +4626,8 @@ function updateMovePreview() {
   if (convert) h += `<p class="empty-note">"${esc(t.title)}" is a single file, so it becomes a folder to hold the node: ${esc(p + convert)} moves to ${esc(p + t.path)}/README.md. Its node path does not change.</p>`;
   if (moved.length) h += '<p>Moves:</p><ul>' + moved.map(c => `<li>${esc(p + c.path)} → ${esc(p + c.newPath)}</li>`).join('') + '</ul>';
   if (edited.length) h += '<p>Edits:</p><ul>' + edited.map(c => `<li>${esc(p + c.path)}</li>`).join('') + '</ul>';
-  h += '<p class="empty-note">' + (n.file && !isReadme(n.file) ? '' : 'Other files inside the folder (images, etc.) move with it. ') +
-    'Paths written outside the docs folder are not updated.</p>';
+  if (!(n.file && !isReadme(n.file))) h += '<p class="empty-note">Other files inside the folder (images, etc.) move with it.</p>';
+  h += skillsPreview(problem ? [] : planSkillChanges(state.skillFiles, n.path, childPath(t, name), convert), true);
   $('movPreview').innerHTML = h;
   const work = openWorkCheck(changes);
   $('movWork').innerHTML = problem ? '' : work.html;
@@ -4443,11 +4678,13 @@ async function doMove() {
     const extra = [
       ...(convert ? [`"${t.title}" is a single file, so it becomes a folder to hold the node: ${docsPrefix() + convert} moves to ${docsPrefix() + t.path}/README.md (same node path).`] : []),
       ...(addDeps.length ? [`Add to the moved node's depends_on the dependencies it stops inheriting and the owner keeps: ${addDeps.join(', ')}.`] : []),
+      ...skillPromptLines(planSkillChanges(state.skillFiles, from, to, convert)),
     ];
     $('movDialog').close();
     return copyText(changePrompt(`move the node ${from} "${n.title}" with its descendants under ${t.path || '(root)'} "${t.title}", as ${to}.`, changes, extra),
       'Move prompt', 'Paste it in a new thread: without a GitHub token the page cannot write to the repository.');
   }
+  let skillOps = [];
   try {
     if (!state.gh && await state.dir.requestPermission({ mode: 'readwrite' }) !== 'granted')
       return fail('The browser did not grant permission to write to the folder.');
@@ -4467,8 +4704,10 @@ async function doMove() {
 
     if (state.gh) {
       if (ghTaken(d.entries, to)) return fail(`${docsPrefix() + to} already exists.`);
+      if (d.skillsError) return fail(`The Skills of the repository could not be read, so their paths could not be updated: ${d.skillsError} Press Reload and try again.`);
       const ops = moveOps(d.entries, changes, from, to);
-      await ghCommit(d, [...ops, ...indexOps(d, ops)], `Move ${from} to ${to}, from Claude Visual Project`);
+      skillOps = planSkillChanges(d.skillFiles, from, to, convert).map(c => ({ ...c, repo: true }));
+      await ghCommit(d, [...ops, ...skillOps, ...indexOps(d, ops)], `Move ${from} to ${to}, from Claude Visual Project`);
     } else {
       const oldParent = await dirAt(parentPathOf(from), false);
       const target = await dirAt(ft.path, true);
@@ -4498,7 +4737,7 @@ async function doMove() {
     $('movDialog').close();
     await reload();
     select(to, true);
-    toast(`Moved. ${changes.length} file${changes.length === 1 ? '' : 's'} changed ` +
+    toast(`Moved. ${changes.length} file${changes.length === 1 ? '' : 's'} changed${skillOps.length ? ` and ${skillOps.length} Skill${skillOps.length === 1 ? '' : 's'} corrected` : ''} ` +
       (state.gh ? `and committed to ${state.gh.branch} on GitHub.` : 'on disk; commit them in git.'));
   } catch (e) {
     fail('Could not finish the move: ' + (e && e.message || e) + (state.gh ? '' : '. Press Reload and check the folder.'));
@@ -4799,6 +5038,7 @@ $('editToggle').onchange = e => { state.editMode = e.target.checked; renderAll()
 $('wipToggle').onchange = e => {
   state.showWip = e.target.checked;
   state.nodes = buildNodes();
+  refreshSkills();
   if (!state.nodes.has(state.selected)) state.selected = '';
   if (!state.nodes.has(state.zoom)) state.zoom = '';
   renderAll();
