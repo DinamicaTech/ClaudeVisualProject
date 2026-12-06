@@ -414,7 +414,7 @@
   <form class="dbody" id="subForm">
     <p class="empty-note">The prompt asks a new thread to create a child node with this title and then work on it.</p>
     <input id="subTitle" placeholder="Sub-task title" autocomplete="off">
-    <p><button class="primary" type="submit">Copy prompt</button></p>
+    <p><button class="primary" type="submit" title="Show the sub-task prompt with the steps to start its thread in the project chat">Continue</button></p>
   </form>
 </dialog>
 
@@ -2116,7 +2116,7 @@ function showPack(text, hint, steps = null, go = null) {
   if (go) $('packGo').focus(); else $('packText').select();
 }
 
-// "New thread" and "Discuss in new thread": the page cannot start a Claude thread, so the window tells the owner what to do,
+// "New thread", "New sub-task" and "Discuss in new thread": the page cannot start a Claude thread, so the window tells the owner what to do,
 // and its button copies the prompt and then opens the project chat. The copy runs inside the click, with this page focused,
 // and the chat tab opens only once the copy has finished, because a tab that takes the focus first makes the browser refuse the copy.
 function startThreadWith(text, what) {
@@ -3951,7 +3951,7 @@ function openSubTask(n) {
     const title = $('subTitle').value.trim();
     if (!title) return;
     $('subDialog').close();
-    copyText(subTaskPack(n, title), `Sub-task prompt for "${title}"`);
+    startThreadWith(subTaskPack(n, title), `Sub-task prompt for "${title}"`);
   };
 }
 
