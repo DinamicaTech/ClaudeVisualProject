@@ -331,6 +331,18 @@
   #searchResults .sr .why { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #searchResults mark { background: var(--warn-soft); color: inherit; border-radius: 2px; }
   #searchResults .note { padding: 6px 12px; color: var(--muted); font-size: 12.5px; }
+  /* Loading notice (build/aviso-de-carga): floats over the page while a project is read; the old content is dimmed and inert. */
+  #loadBar { position: fixed; top: 58px; left: 50%; transform: translateX(-50%); z-index: 50; min-width: 340px; max-width: 90vw;
+    background: var(--panel); border: 1px solid var(--accent); border-radius: 8px; box-shadow: 0 4px 18px rgba(0,0,0,.18); padding: 10px 14px; }
+  #loadBar .lt { display: flex; align-items: center; gap: 10px; }
+  #loadBar .spin { width: 14px; height: 14px; border: 2px solid var(--accent-soft); border-top-color: var(--accent); border-radius: 50%; animation: cvpspin .8s linear infinite; flex: none; }
+  #loadBar .phase { color: var(--muted); font-size: 12.5px; }
+  #loadBar .track { height: 4px; background: var(--accent-soft); border-radius: 2px; margin-top: 8px; overflow: hidden; }
+  #loadBar .fill { height: 100%; width: 0; background: var(--accent); transition: width .2s; }
+  #loadBar .track.busy .fill { width: 30%; animation: cvpslide 1.2s ease-in-out infinite; }
+  @keyframes cvpspin { to { transform: rotate(360deg); } }
+  @keyframes cvpslide { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
+  body.loading main, body.loading #welcome { opacity: .45; pointer-events: none; transition: opacity .2s; }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -356,6 +368,8 @@
   <button id="openBtn" title="Open the docs folder of a project and add it to the project list">Open folder</button>
   <button id="openGhBtn" title="Open the docs of a GitHub repository and add it to the project list">Open from GitHub</button>
 </header>
+<div id="loadBar" role="status" aria-live="polite" hidden><div class="lt"><span class="spin"></span><strong id="loadTitle"></strong></div>
+  <div class="phase" id="loadPhase"></div><div class="track" id="loadTrack"><div class="fill" id="loadFill"></div></div></div>
 
 <main id="app" hidden>
   <nav id="tree" role="tree" aria-label="Project nodes"></nav>
@@ -701,25 +715,82 @@ async function openDir(dir, id) {
   await reload();
 }
 
-async function readFolder(dir) {
+async function readFolder(dir, progress = () => {}) {
   const files = [];
   async function walk(handle, prefix) {
     for await (const [name, entry] of handle.entries()) {
       if (name.startsWith('.') || name === 'node_modules') continue;
       if (entry.kind === 'directory') await walk(entry, prefix + name + '/');
-      else if (/\.md$/i.test(name)) files.push({ path: prefix + name, text: await (await entry.getFile()).text() });
+      else if (/\.md$/i.test(name)) {
+        files.push({ path: prefix + name, text: await (await entry.getFile()).text() });
+        progress('Reading the docs', files.length);
+      }
     }
   }
   await walk(dir, '');
   return files;
 }
 
+// Loading notice (build/aviso-de-carga): while a project is read, a floating box says which project, the phase and how far it
+// is (files downloaded of the total when it is known), and the page behind it is dimmed and does not take clicks. Reading is
+// network or disk work, so the box keeps painting; before the final drawing the page yields one frame so "Drawing" shows.
+// Each load has a number: a load that a newer one (another project chosen meanwhile) has overtaken is dropped.
+let loadSeq = 0, loadBarTimer = 0;
+function startLoadBar(seq) {
+  const p = projects.find(x => x.id === state.projectId);
+  const same = state.loadedId === state.projectId && state.nodes.size;
+  $('loadTitle').textContent = `${same ? 'Reloading' : 'Opening'} ${p ? p.title : state.rootName}${state.gh ? ' from GitHub' : ''}…`;
+  const progress = (phase, done = 0, total = 0) => {
+    if (seq !== loadSeq) return;
+    $('loadPhase').textContent = phase + (total ? ` · ${done} / ${total}` : done ? ` · ${done}` : '');
+    $('loadTrack').classList.toggle('busy', !total);
+    $('loadFill').style.width = total ? Math.round(100 * done / total) + '%' : '';
+  };
+  progress(state.gh ? 'Reading the list of files' : 'Reading the docs');
+  document.body.classList.add('loading');
+  clearTimeout(loadBarTimer);
+  $('loadBar').style.top = Math.round(document.querySelector('header').getBoundingClientRect().bottom + 10) + 'px';   // under the header, however many lines it takes
+  loadBarTimer = setTimeout(() => { if (seq === loadSeq) $('loadBar').hidden = false; }, 150);   // a quick reload shows no flash
+  return progress;
+}
+function endLoadBar(seq) {
+  if (seq !== loadSeq) return;
+  clearTimeout(loadBarTimer);
+  $('loadBar').hidden = true;
+  document.body.classList.remove('loading');
+}
+const nextPaint = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
+
 async function reload() {
+  const seq = ++loadSeq;
+  const progress = state.snapshot ? () => {} : startLoadBar(seq);
   try {
-    // The pull requests come from GitHub's API, in parallel with the docs; a failure there does not stop the docs.
-    const pulls = state.gh && !state.snapshot ? ghPulls(state.gh).then(items => ({ items, error: '' }), e => ({ items: [], error: e.message })) : null;
-    const d = state.snapshot ? { files: state.snapshot.files, openWork: state.snapshot.openWork, indexText: null } : await readDocs();
-    state.pulls = pulls ? await pulls : null;
+    await loadProject(seq, progress);
+  } finally {
+    endLoadBar(seq);
+  }
+}
+
+async function loadProject(seq, progress) {
+  const id = state.projectId;
+  try {
+    // The pull requests come from GitHub's API, in parallel with the docs, and do not hold up the opening: the project shows as soon
+    // as its docs are read, and the Pull requests and Threads views fill in when they arrive (a failure there does not stop the docs).
+    if (state.gh && !state.snapshot) {
+      if (state.pullsFor !== id) { state.pulls = null; state.pullsFor = id; }
+      state.pullsLoading = true;
+      ghPulls(state.gh).then(items => ({ items, error: '' }), e => ({ items: [], error: e.message })).then(r => {
+        if (state.projectId !== id || state.pullsFor !== id) return;
+        state.pulls = r;
+        state.pullsLoading = false;
+        if (state.loadedId === id && !$('app').hidden && ['pulls', 'threads'].includes(state.view)) renderView();
+      });
+    } else { state.pulls = null; state.pullsFor = id; state.pullsLoading = false; }
+    const d = state.snapshot ? { files: state.snapshot.files, openWork: state.snapshot.openWork, indexText: null } : await readDocs(progress);
+    if (seq !== loadSeq) return;   // another project was chosen meanwhile: its own load shows it
+    progress('Drawing the project');
+    await nextPaint();
+    if (seq !== loadSeq) return;
     state.mainFiles = d.files;
     state.images = state.snapshot ? new Map(Object.keys(state.snapshot.images || {}).map(p => [p, {}]))
       : d.entries ? new Map(d.entries.filter(e => isPageImage(e.path)).map(e => [e.path, { sha: e.sha }]))
@@ -734,9 +805,10 @@ async function reload() {
     state.openWork = parseOpenWork(d.openWork);
     state.indexText = d.indexText;
   } catch (e) {
-    showLoadError(e);
+    if (seq === loadSeq) showLoadError(e);
     return;
   }
+  state.loadedId = id;
   if (!state.nodes.has(state.selected)) state.selected = '';
   if (!state.nodes.has(state.zoom)) state.zoom = '';
   if (state.expanded.size === 0) {
@@ -1003,12 +1075,23 @@ async function mapLimit(items, limit, fn) {
 const isDocMd = p => /\.md$/i.test(p) && !p.split('/').some(seg => seg.startsWith('.') || seg === 'node_modules');
 
 // The docs as they are now on GitHub: ghState plus the md files, the open work and the node index.
-async function ghRead(g) {
+async function ghRead(g, progress = () => {}) {
   const s = await ghState(g);
-  const files = await mapLimit(s.entries.filter(e => isDocMd(e.path)), 8, async e => ({ path: e.path, text: await ghBlob(g, s.head, e) }));
+  const mds = s.entries.filter(e => isDocMd(e.path));
+  let done = 0;
+  progress('Downloading the docs', 0, mds.length);
+  const files = await mapLimit(mds, 8, async e => {
+    const f = { path: e.path, text: await ghBlob(g, s.head, e) };
+    progress('Downloading the docs', ++done, mds.length);
+    return f;
+  });
   const hidden = async name => { const e = s.entries.find(x => x.path === name); return e ? ghBlob(g, s.head, e) : null; };
+  progress('Reading the open work');
   const openWork = await hidden(OPEN_WORK_FILE);
-  return { ...s, files, openWork, indexText: await hidden(INDEX_FILE), wipFiles: await ghWipFiles(g, s, openWork), ...await ghSkills(g, s) };
+  const indexText = await hidden(INDEX_FILE);
+  const wipFiles = await ghWipFiles(g, s, openWork);
+  if (s.skillEntries.length) progress('Reading the Skills', 0, s.skillEntries.length);
+  return { ...s, files, openWork, indexText, wipFiles, ...await ghSkills(g, s) };
 }
 
 // The SKILL.md files of the repository (viewer/skills), with their repository path. A failure here does not stop the docs:
@@ -1072,9 +1155,9 @@ async function ghPulls(g) {
 }
 
 // The md files of the open project, with its open work and node index: from GitHub, or from the folder.
-async function readDocs() {
-  if (state.gh) return ghRead(state.gh);
-  return { files: await readFolder(state.dir), openWork: await readOpenWork(state.dir), indexText: await readTextFile(state.dir, INDEX_FILE),
+async function readDocs(progress = () => {}) {
+  if (state.gh) return ghRead(state.gh, progress);
+  return { files: await readFolder(state.dir, progress), openWork: await readOpenWork(state.dir), indexText: await readTextFile(state.dir, INDEX_FILE),
     images: await readOverviewImages(state.dir) };
 }
 
@@ -3777,6 +3860,7 @@ function renderPulls() {
     'double-click a row to open it on GitHub</span></div>';
   if (state.pulls && state.pulls.error) h += `<p class="empty-note">The pull requests could not be read from GitHub: ${esc(state.pulls.error)} ` +
     'The rest of the project is not affected; press Reload to try again.</p>';
+  else if (!state.pulls && state.pullsLoading) h += '<p class="empty-note">Loading the pull requests from GitHub… Meanwhile only the open ones that the open work list names are shown.</p>';
   else if (!state.pulls) h += '<p class="empty-note">Only the open pull requests that the open work list names are shown: merged and closed ones ' +
     'can only be read from GitHub. To see them all, open the project with "Open from GitHub" (a private repository needs the saved token).</p>';
   if (q && kept.length && !rows.length) h += noMatchNote(q, 'the number, title, branch, thread or nodes of the pull requests', state.pullKind === 'all' ? '' : ', switch to All');
