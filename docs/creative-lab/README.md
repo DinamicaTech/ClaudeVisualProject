@@ -20,6 +20,7 @@ Sale del lab cuando se decide: pasa a draft o se ejecuta, y entonces se mueve a 
 - 2026-12-06 09:20 · Nueva idea en debate: SKILLS (entonces `creative-lab/skills`, hoy `viewer/skills`). El nodo del lab pasa a ser carpeta (`creative-lab/README.md`) para alojarla; su ruta no cambia.
 - 2026-12-06 18:59 · Idea "SKILLS" debatida aquí; Ronald la sacó del lab como draft `viewer/skills` para ejecutarla.
 - 2026-12-07 11:43 · Nueva idea en debate: nombre del nodo en la pestaña (`creative-lab/titulo-pestana`).
+- 2026-12-08 12:12 · Idea "Nombre del nodo en la pestaña" (`creative-lab/titulo-pestana`) descartada por Ronald: la lista "Hilos" del proyecto en Claude lo resuelve. Queda en el lab.
 
 ## Requirements
 - 2026-10-03 10:37 · Esta rama aglutinará diferentes prompts destinados a debatir ideas de mejoras y nuevos desarrollos relacionados con este proyecto, una especie de 'brain storming room'.
