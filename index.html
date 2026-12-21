@@ -3159,6 +3159,20 @@ function centerMapOn(path) {
   applyMapView();
 }
 
+// Search jumps (viewer/buscador): when the map is zoomed out so far that card titles are unreadable,
+// zoom in to natural size, centred on the found node. Never zooms out.
+const MAP_READABLE = { min: 0.8, target: 1 };   // screen px per map unit; provisional values
+function readableMapOn(path) {
+  const p = mapPos && mapPos.get(path), r = $('mapSvg').getBoundingClientRect();
+  if (!p || !mapView || !r.width) return;
+  if (r.width / mapView.w >= MAP_READABLE.min) return centerMapOn(path);
+  mapView.w = r.width / MAP_READABLE.target;
+  const h = mapView.w * r.height / r.width;
+  mapView.x = p.x + MAP.boxW / 2 - mapView.w / 2;
+  mapView.y = p.y + p.h / 2 - h / 2;
+  applyMapView();
+}
+
 (() => {
   const svg = $('mapSvg');
   let drag = null, moved = false;
@@ -4919,6 +4933,7 @@ function searchJump(path) {
   if (!state.nodes.has(path)) return;
   if (!['map', 'tree'].includes(state.view)) state.view = 'map';
   select(path, true);
+  if (state.view === 'map') readableMapOn(path);
 }
 
 // In every view but Tree and Project the box filters the view itself (viewer/buscador/busqueda-por-vista).
