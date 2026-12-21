@@ -2119,6 +2119,15 @@ function ideaTask(n) {
   const marked = n.requirements.filter(r => /^idea:/i.test(r.text));
   return (marked.length ? marked : n.requirements).map(r => r.text.replace(/\s*\n\s*/g, ' '));
 }
+// A draft with a pending task offers two new threads: one that starts that task and one with a blank Task.
+const hasDraftTask = n => draftTask(n).length > 0;
+function emptyTaskLines(n) {
+  if (!hasDraftTask(n)) return taskLines(n);
+  return [
+    'This node is a pending draft: its pending task is in its ## Requirements. This thread does not start that task unless the owner says so here.',
+    'Task: ',
+  ];
+}
 function taskLines(n) {
   if (n.status === 'idea') {
     const t = ideaTask(n);
@@ -2165,12 +2174,13 @@ function obsoleteWarning(n) {
   return [`WARNING: ${why}.` + (r ? ` It has been replaced by "${r.title}" (${r.file ? repoPath(r) : r.path}).` : ''), ''];
 }
 
-function contextPack(n) {
+// `empty`: a blank Task even on a draft ("New empty thread"), with a line saying the draft's task is not this thread's.
+function contextPack(n, empty = false) {
   return [
     ...obsoleteWarning(n),
     `Work on the node "${n.title}" (${n.path || 'root'}) of this project.`, '',
     ...packFiles(n, 'Node'),
-    '', ...rulesLines(), '', ...taskLines(n),
+    '', ...rulesLines(), '', ...(empty ? emptyTaskLines(n) : taskLines(n)),
   ].join('\n');
 }
 
@@ -4161,14 +4171,19 @@ function projectChatUrl() {
   return null;
 }
 
+const START_DRAFT_TIP = 'Show this draft\'s context pack with its pending task already in Task, and the steps to start a new thread that does it: ' +
+  'its button copies it and opens the project chat in Claude in a new tab, where you paste it. That thread adds its link to this node\'s threads.';
+const EMPTY_THREAD_TIP = 'Show this draft\'s context pack with a blank Task, to start a new thread about something other than its pending task: ' +
+  'its button copies it and opens the project chat in Claude in a new tab, where you paste it and write the task. That thread adds its link to this node\'s threads.';
 const NEW_THREAD_TIP = 'Show this node\'s context pack with the steps to start a new thread: its button copies it and opens the project chat in Claude ' +
   'in a new tab, where you paste it. That thread adds its link to this node\'s threads.';
 
 // "New thread": the page cannot create a Claude thread or send it a prompt, so its window shows the context pack
 // and the steps; its button copies it and opens the project chat, where the owner pastes it to start the thread.
-function newThread(n) {
+// On a draft, `empty` leaves its pending task out ("New empty thread").
+function newThread(n, empty = false) {
   if (n.wip) return copyPack(n);
-  startThreadWith(contextPack(n), `Context pack for "${n.title}"`);
+  startThreadWith(contextPack(n, empty), `Context pack for "${n.title}"`);
 }
 
 // Double-click on a node: open its latest thread; with none, start a new one.
@@ -4193,6 +4208,7 @@ function threadMenuItems(n) {
 function threadsButton(n) {
   const items = threadMenuItems(n);
   let tip = n.wip ? 'Open the thread of the work that is creating this node'
+    : hasDraftTask(n) ? `Start a thread that does this draft's pending task, or a new empty one, or open one of its threads in a new tab (${items.length})`
     : `Start a new thread for this node, or open one of its threads in a new tab (${items.length})`;
   const t = threadToOpen(n);
   if (t && isLink(t.link)) tip += `. Latest: ${t.title || t.link} (also double-click the node)`;
@@ -4209,13 +4225,19 @@ function toggleThreadsMenu(n, btn) {
   if (!m.hidden) return closeThreadsMenu();
   const items = threadMenuItems(n);
   if (n.wip && !items.length) return toast(`"${n.title}" has no linked threads: the work creating it has no thread link in the open work list.`);
-  let h = n.wip ? '' : `<button class="mi new" data-new role="menuitem" title="${esc(NEW_THREAD_TIP)}"><span class="t">＋ New thread</span></button>` + (items.length ? '<hr>' : '');
+  const news = n.wip ? [] : hasDraftTask(n)
+    ? [['data-new', START_DRAFT_TIP, '▶ Start draft task'], ['data-new-empty', EMPTY_THREAD_TIP, '＋ New empty thread']]
+    : [['data-new', NEW_THREAD_TIP, '＋ New thread']];
+  let h = news.map(([a, tip, label]) => `<button class="mi new" ${a} role="menuitem" title="${esc(tip)}"><span class="t">${label}</span></button>`).join('') +
+    (news.length && items.length ? '<hr>' : '');
   h += items.map(c => isLink(c.link)
     ? `<a class="mi" role="menuitem" href="${esc(c.link)}" target="_blank" rel="noopener" title="${esc('Open in a new tab: ' + c.title)}"><span class="t">${esc(c.title)}</span><span class="when">${esc(c.note)}</span></a>`
     : `<span class="mi off" title="${esc('Not a web link, so it cannot be opened from here: ' + c.link)}"><span class="t">${esc(c.title)}</span><span class="when">not a link</span></span>`).join('');
   m.innerHTML = h;
   const nb = m.querySelector('[data-new]');
   if (nb) nb.onclick = () => { closeThreadsMenu(); newThread(n); };
+  const ne = m.querySelector('[data-new-empty]');
+  if (ne) ne.onclick = () => { closeThreadsMenu(); newThread(n, true); };
   for (const a of m.querySelectorAll('a')) a.addEventListener('click', () => {
     closeThreadsMenu();
     const stale = staleOpenWork();
