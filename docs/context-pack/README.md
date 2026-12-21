@@ -45,6 +45,7 @@ Antes de cambiar nada, el hilo lleva la tarea a su nodo responsable (`context-pa
 - 2026-10-03 16:12 · Tercer prompt, "Load requirements" (ver `context-pack/carga-de-requisitos`): arranca en la raíz y acaba en "Task: Load requirements:" para pegar el bloque.
 
 - 2026-10-31 11:15 · El context pack ya no lo copia el doble clic ni un botón propio, sino "New thread" (`viewer/node-card/abrir-conversacion`). El contenido del prompt no cambia.
+- 2026-12-21 11:19 · En un nodo draft con tarea pendiente, "New empty thread" (`viewer/node-card/abrir-conversacion`) da el mismo prompt pero con "Task: " vacío, sin la tarea ni sus preguntas, y con la línea "This node is a pending draft: its pending task is in its ## Requirements. This thread does not start that task unless the owner says so here." "Start draft task" sigue dando el prompt con la tarea rellena.
 ## Requirements
 - 2026-10-02 08:52 · Más adelante, un rol de "director": ante un requerimiento, un hilo analiza qué nodos intervienen, reparte el trabajo en subagentes, verifica y actualiza los documentos, sin que yo decida ficheros ni abra hilos a mano.
 - 2026-10-03 07:57 · draft: Rol de director: ante un requerimiento, un hilo analiza qué nodos intervienen, reparte el trabajo en subagentes, verifica y actualiza los documentos, sin que el propietario decida ficheros ni abra hilos a mano.
@@ -62,3 +63,4 @@ Antes de cambiar nada, el hilo lleva la tarea a su nodo responsable (`context-pa
 - 2026-10-03 14:58 · Derived from context-pack/reglas-del-proyecto: que los dos prompts referencien el nodo `global-rules` en vez de repetir las reglas, y las repitan enteras si falta o está desfasado.
 - 2026-10-03 16:12 · Derived from context-pack/carga-de-requisitos: el doble clic en un draft lleva sus preguntas `question:`, y un prompt para cargar requisitos.
 - 2026-10-31 11:15 · Derived from viewer/node-card/abrir-conversacion: el context pack se copia desde "New thread".
+- 2026-12-21 11:19 · Derived from viewer/node-card/abrir-conversacion: en un draft, un prompt con "Task" vacío para "New empty thread", que avisa de que la tarea del draft no es la de ese hilo.
